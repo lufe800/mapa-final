@@ -1,0 +1,2083 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa Conceptual Interactivo: Análisis y Verificación de Algoritmos (Lecturas 1 a 8)</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- D3.js v7 -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  
+  <!-- KaTeX para renderizado matemático LaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Fondo tipo lienzo técnico con cuadrícula de puntos sutiles (#cbd5e1) */
+    #canvas-container {
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1.3px, transparent 1.3px);
+      background-size: 24px 24px;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Interacciones de nodos SVG */
+    .node-group {
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+
+    .node-group:hover {
+      filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.14));
+    }
+
+    .node-card {
+      transition: stroke-width 0.2s ease, fill 0.2s ease;
+    }
+
+    /* Etiquetas de palabras de enlace (píldoras blancas) */
+    .link-label-bg {
+      fill: #ffffff;
+      stroke-width: 1.5px;
+      rx: 7px;
+      ry: 7px;
+      filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.08));
+    }
+
+    .link-label-text {
+      font-size: 10.5px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    /* Scrollbar personalizada */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Scrollbar oscura para la caja de fórmulas KaTeX */
+    .dark-scrollbar::-webkit-scrollbar {
+      height: 6px;
+    }
+    .dark-scrollbar::-webkit-scrollbar-track {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    .dark-scrollbar::-webkit-scrollbar-thumb {
+      background: #64748b;
+      border-radius: 9999px;
+    }
+
+    /* Pulso visual para resultados de búsqueda */
+    @keyframes pulseRing {
+      0% { stroke-opacity: 0.95; stroke-width: 4px; }
+      50% { stroke-opacity: 0.3; stroke-width: 9px; }
+      100% { stroke-opacity: 0.95; stroke-width: 4px; }
+    }
+    .search-highlight {
+      animation: pulseRing 1.5s infinite ease-in-out;
+    }
+
+    /* Animación de flujo en arcos cruzados discontinuos */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .cross-arc-path {
+      animation: dashFlow 1.6s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen w-screen flex flex-col">
+
+  <!-- BARRA SUPERIOR DE CONTROLES Y NAVEGACIÓN -->
+  <header class="bg-white border-b border-slate-200 px-3.5 py-2.5 shadow-sm z-20 flex flex-wrap items-center justify-between gap-2.5">
+    
+    <!-- Identidad del Módulo -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
+        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-bold text-slate-900 leading-tight">Análisis y Verificación de Algoritmos</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">Mapa Conceptual Interactivo • Unidades 1 a 4 (Lecturas 1 a 8)</p>
+      </div>
+    </div>
+
+    <!-- Buscador en Tiempo Real -->
+    <div class="relative flex-1 max-w-xs min-w-[180px]">
+      <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+        <svg class="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+      <input
+        id="search-input"
+        type="text"
+        placeholder="Buscar concepto (ej. Hoare, Maestro, NP, Huffman)..."
+        class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+      />
+      <button id="clear-search" class="hidden absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-slate-600">
+        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Filtros Rápidos por Lectura (Todas, L1..L8, EC) -->
+    <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 text-[11px] font-semibold" id="lecture-filters">
+      <button data-filter="all" class="filter-btn active px-2 py-1 rounded-md bg-white text-slate-900 shadow-xs transition">Todas</button>
+      <button data-filter="1" class="filter-btn px-2 py-1 rounded-md text-indigo-700 hover:bg-white/70 transition">L1</button>
+      <button data-filter="2" class="filter-btn px-2 py-1 rounded-md text-emerald-700 hover:bg-white/70 transition">L2</button>
+      <button data-filter="3" class="filter-btn px-2 py-1 rounded-md text-amber-700 hover:bg-white/70 transition">L3</button>
+      <button data-filter="4" class="filter-btn px-2 py-1 rounded-md text-purple-700 hover:bg-white/70 transition">L4</button>
+      <button data-filter="5" class="filter-btn px-2 py-1 rounded-md text-sky-700 hover:bg-white/70 transition">L5</button>
+      <button data-filter="6" class="filter-btn px-2 py-1 rounded-md text-pink-700 hover:bg-white/70 transition">L6</button>
+      <button data-filter="7" class="filter-btn px-2 py-1 rounded-md text-blue-700 hover:bg-white/70 transition">L7</button>
+      <button data-filter="8" class="filter-btn px-2 py-1 rounded-md text-teal-700 hover:bg-white/70 transition">L8</button>
+      <button data-filter="9" class="filter-btn px-2 py-1 rounded-md text-orange-700 hover:bg-white/70 transition">EC</button>
+    </div>
+
+    <!-- Botones de Acción del Árbol -->
+    <div class="flex items-center gap-1.5">
+      <button id="btn-toggle-cross-arcs" title="Ocultar o mostrar arcos cruzados discontinuos entre lecturas" class="px-2.5 py-1.5 text-[11px] font-semibold bg-orange-50 border border-orange-300 text-orange-700 rounded-lg hover:bg-orange-100 transition flex items-center gap-1">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+        <span>Ocultar arcos cruzados</span>
+      </button>
+
+      <button id="btn-toggle-expand" title="Expandir o contraer todos los niveles del árbol" class="px-2.5 py-1.5 text-[11px] font-medium bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <span id="expand-btn-text">Expandir Todo</span>
+      </button>
+
+      <button id="btn-center-map" title="Centrar el mapa conceptual en pantalla" class="px-2.5 py-1.5 text-[11px] font-medium bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+        <span class="hidden lg:inline">Centrar Mapa</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR PRINCIPAL: LIENZO SVG + PANEL LATERAL DERECHO (420px) -->
+  <div class="flex-1 flex relative overflow-hidden">
+    
+    <!-- LIENZO SVG INTERACTIVO -->
+    <main id="canvas-container" class="flex-1 h-full relative overflow-hidden">
+      <svg id="mindmap-svg" class="w-full h-full block"></svg>
+
+      <!-- LEYENDA FLOTANTE EN ESQUINA INFERIOR IZQUIERDA -->
+      <div class="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-2xl p-3.5 shadow-lg z-10 max-w-[300px] hidden sm:block">
+        <p class="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">EJES TEMÁTICOS POR LECTURA</p>
+        <div class="space-y-1.5 text-[11.5px]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L1: Triplas de Hoare y Especificación</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L2: Precondición Más Débil $wp(S, R)$</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L3: Programas Iterativos e Invarianza</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L4: Eficiencia, RAM y Asintótica</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L5: Dividir y Conquistar / T. Maestro</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-pink-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L6: Programación Dinámica (Bottom-Up)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L7: Clases P, NP y NP-Completo</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-teal-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">L8: Algoritmos Voraces y Huffman</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-600 shrink-0"></span>
+            <span class="text-slate-700 font-medium">EC: Enlaces Cruzados entre Lecturas</span>
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400 mt-2.5 pt-2 border-t border-slate-100 leading-snug">
+          Clic en nodo para inspeccionar • Clic en círculo (+/-) para desplegar hijos
+        </p>
+      </div>
+
+      <!-- CONTROLES FLOTANTES DE ZOOM (ESQUINA INFERIOR DERECHA DEL LIENZO) -->
+      <div class="absolute bottom-4 right-4 flex flex-col bg-white border border-slate-200 rounded-xl shadow-md overflow-hidden z-10">
+        <button id="zoom-in" title="Acercar (+)" class="p-2.5 text-slate-700 hover:bg-slate-100 active:bg-slate-200 border-b border-slate-100 transition flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+        <button id="zoom-reset" title="Restablecer Zoom y Centrar" class="px-2.5 py-2 text-slate-800 hover:bg-slate-100 active:bg-slate-200 border-b border-slate-100 transition text-[11px] font-bold">
+          100%
+        </button>
+        <button id="zoom-out" title="Alejar (-)" class="p-2.5 text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Botón flotante para abrir el drawer en móviles -->
+      <button id="mobile-open-drawer" class="md:hidden absolute top-3 right-3 bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-lg flex items-center gap-1.5 z-10">
+        <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        Ver Detalle
+      </button>
+    </main>
+
+    <!-- PANEL LATERAL DERECHO FIJO (420px en escritorio) -->
+    <aside id="inspector-drawer" class="fixed md:static inset-y-0 right-0 w-full sm:w-[420px] md:w-[420px] shrink-0 bg-white border-l border-[#e2e8f0] shadow-2xl md:shadow-none z-30 transform translate-x-full md:translate-x-0 transition-transform duration-300 flex flex-col h-full">
+      
+      <!-- Cabecera del Panel Inspector -->
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div class="flex items-center gap-2.5 overflow-hidden">
+          <span id="drawer-badge" class="px-2.5 py-0.5 text-[11px] font-extrabold rounded-full bg-slate-900 text-white shrink-0 tracking-wide">
+            NÚCLEO CENTRAL
+          </span>
+          <span id="drawer-axis" class="text-xs font-medium text-slate-500 truncate">
+            Síntesis de Unidades 1 a 4
+          </span>
+        </div>
+        <button id="close-drawer" class="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Contenido Desplazable del Inspector -->
+      <div id="drawer-content" class="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-5">
+        
+        <!-- a) y b) Título grande y subtítulo descriptivo -->
+        <div>
+          <h2 id="drawer-title" class="text-xl font-extrabold text-slate-900 leading-snug">
+            Análisis y Verificación de Algoritmos
+          </h2>
+          <p id="drawer-subtitle" class="text-xs text-slate-500 mt-1 font-medium">
+            Corrección Formal y Eficiencia Computacional (Unidades 1 a 4)
+          </p>
+        </div>
+
+        <!-- c) Caja DEFINICIÓN FORMAL -->
+        <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-4">
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            DEFINICIÓN FORMAL
+          </h3>
+          <div id="drawer-definition" class="text-[13px] text-slate-700 leading-relaxed">
+            Rama fundamental de las Ciencias de la Computación que responde dos preguntas críticas sobre todo algoritmo: (1) ¿Resuelve el problema exactamente según su especificación para toda entrada válida y termina? (<strong>Verificación Formal</strong>) y (2) ¿Cuántos recursos computacionales consume al crecer la entrada? (<strong>Análisis de Algoritmos</strong>).
+          </div>
+        </div>
+
+        <!-- d) Caja Oscura FORMALIZACIÓN MATEMÁTICA (#0f172a) con KaTeX -->
+        <div class="bg-[#0f172a] text-slate-100 rounded-2xl p-4 shadow-md">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">FORMALIZACIÓN MATEMÁTICA</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono font-semibold border border-slate-700">LaTeX</span>
+          </div>
+          <div id="drawer-formula" class="text-sm sm:text-base overflow-x-auto dark-scrollbar py-2 px-1 text-center text-white">
+            $$\{Q\} \, S \, \{R\} \quad \Longleftrightarrow \quad [Q \Rightarrow wp(S, R)] \qquad \land \qquad T(n) \in \Theta(g(n))$$
+          </div>
+        </div>
+
+        <!-- e) Sección PROPOSICIONES LÓGICAS EN EL MAPA -->
+        <div>
+          <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            PROPOSICIONES LÓGICAS EN EL MAPA
+          </h3>
+          <ul id="drawer-propositions" class="space-y-2 text-xs text-slate-700">
+            <!-- Generado dinámicamente según el nodo seleccionado -->
+          </ul>
+        </div>
+
+        <!-- f) Caja EJEMPLO REAL DE IMPLEMENTACIÓN -->
+        <div id="example-card" class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+              </svg>
+              EJEMPLO REAL DE IMPLEMENTACIÓN
+            </span>
+            <span id="drawer-domain" class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 shrink-0">
+              Ingeniería de Software
+            </span>
+          </div>
+          <p id="drawer-example" class="text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+            En infraestructuras críticas como compiladores, motores de bases de datos (PostgreSQL) y buscadores web a gran escala, la verificación formal evita fallos catastróficos mientras que el análisis asintótico y las estrategias algorítmicas garantizan escalabilidad ante millones de peticiones por segundo.
+          </p>
+        </div>
+
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    /**
+     * BASE DE CONOCIMIENTO JERÁRQUICA COMPLETA DEL MÓDULO
+     * Unidades 1, 2, 3 y 4 — Lecturas Fundamentales 1 a 8 + Enlaces Cruzados (EC)
+     * 3 niveles de profundidad por cada lectura.
+     */
+    const knowledgeBase = {
+      id: "root",
+      name: "Análisis y Verificación de Algoritmos",
+      shortDesc: "Corrección Formal y Eficiencia Computacional",
+      lecture: "0",
+      lectureLabel: "NÚCLEO CENTRAL",
+      axis: "Síntesis de Unidades 1 a 4",
+      linkLabel: "",
+      definition: "Rama fundamental de las Ciencias de la Computación que responde dos preguntas críticas sobre todo algoritmo: (1) ¿Resuelve el problema exactamente según su especificación para toda entrada válida y termina? (<strong>Verificación Formal</strong>) y (2) ¿Cuántos recursos computacionales consume al crecer la entrada y qué paradigma lo optimiza? (<strong>Análisis y Diseño de Algoritmos</strong>).",
+      formula: "$$\\{Q\\} \\, S \\, \\{R\\} \\; \\Longleftrightarrow \\; [Q \\Rightarrow wp(S, R)] \\qquad \\land \\qquad T(n) = aT(n/b) + \\Theta(n^c)$$",
+      domain: "Ciencias de la Computación",
+      example: "En sistemas de misión crítica (aviación, banca, motores de búsqueda y telecomunicaciones), probar casos de prueba no basta para garantizar ausencia de errores (Lecturas 1–3), y medir tiempos en una máquina aislada no garantiza escalabilidad ni tratabilidad (Lecturas 4–8).",
+      children: [
+        // ==========================================
+        // LECTURA 1: TRIPLAS DE HOARE
+        // ==========================================
+        {
+          id: "l1",
+          name: "1. Fundamentos de Verificación Formal",
+          shortDesc: "Triplas de Hoare y especificación",
+          lecture: "1",
+          lectureLabel: "LECTURA 1",
+          axis: "Unidad 1 • Triplas de Hoare",
+          linkLabel: "L1 · fundamenta corrección con",
+          definition: "Introduce el cálculo lógico creado por C. A. R. Hoare (1969) para razonar matemáticamente sobre la corrección de programas imperativos sin depender de pruebas empíricas limitadas.",
+          formula: "$$\\{Q\\} \\, S \\, \\{R\\}$$",
+          domain: "Sistemas Críticos",
+          example: "En el software de control de vuelo del Airbus A380 y trenes autónomos, las pruebas tradicionales no cubren todos los estados posibles. Herramientas basadas en Lógica de Hoare (SPARK Ada, Frama-C) demuestran formalmente que el controlador nunca desviará parámetros fuera de márgenes seguros.",
+          children: [
+            {
+              id: "l1-estado",
+              name: "Programa y Estado",
+              shortDesc: "Variables e/s/aux y transformación",
+              lecture: "1",
+              lectureLabel: "LECTURA 1",
+              axis: "Triplas de Hoare",
+              linkLabel: "L1 · modela ejecución como",
+              definition: "El estado de un programa es el conjunto de valores de todas sus variables (entrada, salida y auxiliares) en un instante dado. Un programa es una transformación controlada desde un estado inicial hacia un estado final.",
+              formula: "$$e = \\langle v_{\\text{in}}, v_{\\text{out}}, v_{\\text{aux}} \\rangle : E_0 \\xrightarrow{S} E_f$$",
+              domain: "Bases de Datos (ACID)",
+              example: "En motores relacionales como PostgreSQL, cada transacción transforma un estado consistente de la base de datos en otro estado consistente, registrando los estados intermedios en el Write-Ahead Log (WAL) para garantizar atomicidad y recuperación ante fallos.",
+              children: [
+                {
+                  id: "l1-estado-vars",
+                  name: "Variables de Estado",
+                  shortDesc: "Entrada, salida y auxiliares",
+                  lecture: "1",
+                  lectureLabel: "LECTURA 1",
+                  axis: "Programa y Estado",
+                  linkLabel: "clasifica datos en",
+                  definition: "Distingue entre variables de entrada (definen la instancia del problema), variables de salida (almacenan la solución final) y variables auxiliares (temporales para cálculos intermedios, como t en el algoritmo de Euclides).",
+                  formula: "$$\\text{Estado}_{\\text{MCD}} = \\langle a, b, t \\rangle$$",
+                  domain: "Ingeniería de Compiladores",
+                  example: "Los asignadores de registros en compiladores (GCC/LLVM) analizan el ciclo de vida de variables auxiliares frente a variables de salida para reutilizar registros físicos de CPU de forma segura.",
+                  children: []
+                },
+                {
+                  id: "l1-estado-trans",
+                  name: "Transformación de Estados",
+                  shortDesc: "Secuencia E0 → E1 → ... → Ef",
+                  lecture: "1",
+                  lectureLabel: "LECTURA 1",
+                  axis: "Programa y Estado",
+                  linkLabel: "evoluciona mediante",
+                  definition: "Cada instrucción elemental ejecuta una transición determinista entre estados intermedios hasta alcanzar el estado final aceptado.",
+                  formula: "$$\\langle 24, 88, - \\rangle \\rightarrow \\langle 88, 24, 24 \\rangle \\rightarrow \\dots \\rightarrow \\langle 8, 0, 16 \\rangle$$",
+                  domain: "Máquinas Virtuales (JVM)",
+                  example: "La Java Virtual Machine (JVM) modela cada frame de ejecución como una pila de operandos y arreglo de variables locales que transicionan de estado en cada instrucción bytecode.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l1-espec",
+              name: "Especificación (Q y R)",
+              shortDesc: "Precondición, Poscondición y Semánticas",
+              lecture: "1",
+              lectureLabel: "LECTURA 1",
+              axis: "Triplas de Hoare",
+              linkLabel: "L1 · define el 'qué' mediante",
+              definition: "Pareja de predicados (Q, R) que establece qué debe hacer el programa (no cómo). Q restringe los estados iniciales válidos y R define los estados finales aceptados.",
+              formula: "$$\\{\\text{Pre } Q: a \\ge 0 \\land b > 0 \\land a=A \\land b=B\\} \\; \\{\\text{Pos } R: a = \\text{MCD}(A,B)\\}$$",
+              domain: "Ingeniería de Software",
+              example: "En la metodología 'Design by Contract' (Eiffel, Code Contracts en .NET, o validadores OpenAPI), los microservicios definen precondiciones explícitas y poscondiciones garantizadas como contratos formales.",
+              children: [
+                {
+                  id: "l1-espec-qr",
+                  name: "Precondición Q y Poscondición R",
+                  shortDesc: "Predicados de entrada y salida",
+                  lecture: "1",
+                  lectureLabel: "LECTURA 1",
+                  axis: "Especificación",
+                  linkLabel: "se compone de",
+                  definition: "Q filtra los estados iniciales en los que el programa tiene obligación de responder correctamente; R expresa la propiedad lógica que debe cumplirse al finalizar.",
+                  formula: "$$\\text{Especificación} = \\langle Q, R \\rangle$$",
+                  domain: "APIs Financieras",
+                  example: "En pasarelas de pago, la precondición Q exige monto > 0 y cuenta_activa == true, mientras que la poscondición R asegura que la suma total de balances del sistema permanece invariante.",
+                  children: []
+                },
+                {
+                  id: "l1-espec-sem",
+                  name: "Variables Semánticas",
+                  shortDesc: "Mayúsculas inmutables (A, B)",
+                  lecture: "1",
+                  lectureLabel: "LECTURA 1",
+                  axis: "Especificación",
+                  linkLabel: "congela valores iniciales con",
+                  definition: "Identificadores en mayúsculas que no pertenecen al código del programa, sino a su especificación lógica, permitiendo referenciar en R los valores originales de las variables modificadas.",
+                  formula: "$$\\{a = A \\land b = B\\} \\; \\text{swap}(a,b) \\; \\{a = B \\land b = A\\}$$",
+                  domain: "Verificación de Smart Contracts",
+                  example: "En lenguajes de verificación como Solidity/Certora, se usan variables fantasma ('ghost variables' o 'old(balance)') equivalentes a variables semánticas para comparar el estado previo y posterior a una transferencia.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l1-triplas",
+              name: "Triplas {Q}S{R} y Propiedades",
+              shortDesc: "Validez, Fortalecimiento y Debilitamiento",
+              lecture: "1",
+              lectureLabel: "LECTURA 1",
+              axis: "Triplas de Hoare",
+              linkLabel: "L1 · deduce validez usando",
+              definition: "Una tripla {Q}S{R} es válida si todo estado que cumple Q termina ejecutando S en un estado que cumple R. Satisface reglas de inferencia como precondición vacía, ley del milagro excluido, fortalecimiento de Q y debilitamiento de R.",
+              formula: "$$\\frac{[P \\Rightarrow Q] \\quad \\{Q\\}S\\{R\\}}{\\{P\\}S\\{R\\}} \\qquad \\frac{\\{Q\\}S\\{R\\} \\quad [R \\Rightarrow P]}{\\{Q\\}S\\{P\\}}$$",
+              domain: "Analizadores Estáticos",
+              example: "Analizadores estáticos como Meta Infer o SonarQube aplican fortalecimiento de precondiciones y debilitamiento de poscondiciones para verificar ausencia de NullPointerException sin ejecutar el programa.",
+              children: [
+                {
+                  id: "l1-triplas-val",
+                  name: "Validez e Invalidez",
+                  shortDesc: "Terminación y cumplimiento de R",
+                  lecture: "1",
+                  lectureLabel: "LECTURA 1",
+                  axis: "Triplas de Hoare",
+                  linkLabel: "evalúa corrección por",
+                  definition: "Es inválida si existe al menos un estado en Q donde S no termina (bucle infinito o división por cero) o termina en un estado fuera de R.",
+                  formula: "$$\\{a = A\\} \\, b := 1/a \\, \\{A \\cdot b = 1\\} \\; \\text{inválida en } A=0$$",
+                  domain: "Sistemas Aeroespaciales",
+                  example: "El fallo del cohete Ariane 5 (1996) ocurrió por violar una precondición implicita de rango numérico al convertir un flotante de 64 bits a entero de 16 bits sin guarda.",
+                  children: []
+                },
+                {
+                  id: "l1-triplas-reglas",
+                  name: "Propiedades Lógicas",
+                  shortDesc: "Vacía, Milagro, Conjunción y Disyunción",
+                  lecture: "1",
+                  lectureLabel: "LECTURA 1",
+                  axis: "Triplas de Hoare",
+                  linkLabel: "opera mediante",
+                  definition: "Incluye {falso}S{R} (siempre válida), {Q}S{falso} ↔ [Q ≡ falso] (milagro excluido), fortalecimiento de precondición, debilitamiento de poscondición, conjunción de R y disyunción de Q.",
+                  formula: "$$\\{Q\\}S\\{R\\} \\land \\{Q\\}S\\{P\\} \\implies \\{Q\\}S\\{R \\land P\\}$$",
+                  domain: "Demostradores Automáticos (Z3)",
+                  example: "Los motores SMT como Z3 combinan múltiples poscondiciones mediante conjunción lógica para verificar simultáneamente seguridad de memoria, tipos y lógica de negocio.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // LECTURA 2: CORRECCIÓN DE PROGRAMAS (WP)
+        // ==========================================
+        {
+          id: "l2",
+          name: "2. Corrección de Programas No Iterativos",
+          shortDesc: "Precondición más débil wp(S, R)",
+          lecture: "2",
+          lectureLabel: "LECTURA 2",
+          axis: "Unidad 1 • Corrección de Programas",
+          linkLabel: "L2 · calcula validez mediante",
+          definition: "Define el transformador de predicados wp(S, R) (Dijkstra), que calcula el conjunto máximo de estados iniciales válidos que garantizan alcanzar R tras ejecutar S.",
+          formula: "$$\\{Q\\} \\, S \\, \\{R\\} \\quad \\equiv \\quad [Q \\Rightarrow wp(S, R)]$$",
+          domain: "Seguridad Blockchain",
+          example: "En auditoría de Smart Contracts en Ethereum, herramientas simbólicas como Certora Prover calculan wp(S, R) hacia atrás desde una poscondición de seguridad para detectar vulnerabilidades de reentrancy o drenado de fondos.",
+          children: [
+            {
+              id: "l2-wp-def",
+              name: "Precondición Más Débil wp(S, R)",
+              shortDesc: "Criterio [Q ⇒ wp(S, R)]",
+              lecture: "2",
+              lectureLabel: "LECTURA 2",
+              axis: "Precondición Más Débil",
+              linkLabel: "L2 · reduce validez a",
+              definition: "Es el predicado más general que garantiza que la ejecución de S termine en un estado que satisface R. Demostrar {Q}S{R} se reduce a probar la implicación lógica [Q ⇒ wp(S, R)].",
+              formula: "$$\\text{Validez}(\\{Q\\}S\\{R\\}) \\iff \\forall e : Q(e) \\Rightarrow wp(S, R)(e)$$",
+              domain: "Verificación Deductiva (Dafny)",
+              example: "El lenguaje Dafny de Microsoft Research genera automáticamente condiciones de verificación (VCs) calculando wp(S, R) sobre cada método anotado.",
+              children: []
+            },
+            {
+              id: "l2-reglas-base",
+              name: "Instrucción Vacía y Asignación",
+              shortDesc: "wp(<vacío>, R) = R y R(x := E)",
+              lecture: "2",
+              lectureLabel: "LECTURA 2",
+              axis: "Reglas por Instrucción",
+              linkLabel: "L2 · transforma predicados con",
+              definition: "La instrucción vacía no altera el estado (wp = R). La asignación x := E es la única instrucción básica que modifica el estado directamente, sustituyendo toda ocurrencia libre de x en R por E.",
+              formula: "$$wp(\\langle\\text{vacío}\\rangle, R) = R \\qquad wp(x := E, R) = R(x := E)$$",
+              domain: "Optimización de Consultas SQL",
+              example: "Los optimizadores de bases de datos (Oracle, PostgreSQL) aplican sustituciones simbólicas equivalentes a wp(x := E, R) para empujar filtros WHERE ('predicate pushdown') a través de vistas.",
+              children: [
+                {
+                  id: "l2-vacio",
+                  name: "Instrucción Vacía",
+                  shortDesc: "Identidad del estado wp(<vacío>, R) = R",
+                  lecture: "2",
+                  lectureLabel: "LECTURA 2",
+                  axis: "Reglas Básicas",
+                  linkLabel: "preserva estado en",
+                  definition: "Cuando una rama condicional no ejecuta ninguna sentencia, la poscondición R debe satisfacerse antes de entrar al bloque vacío.",
+                  formula: "$$\\{Q\\}\\langle\\text{vacío}\\rangle\\{R\\} \\equiv [Q \\Rightarrow R]$$",
+                  domain: "Compiladores",
+                  example: "Usado en bloques 'else' omitidos al analizar guardas de validación en tiempo de compilación.",
+                  children: []
+                },
+                {
+                  id: "l2-asig",
+                  name: "Regla de Asignación",
+                  shortDesc: "Sustitución textual R(x := E)",
+                  lecture: "2",
+                  lectureLabel: "LECTURA 2",
+                  axis: "Reglas Básicas",
+                  linkLabel: "sustituye variables en",
+                  definition: "Reemplaza sintácticamente la variable asignada x por la expresión evaluada E dentro del predicado poscondición R.",
+                  formula: "$$wp(x := x^2 + 1, \\, x^2 \\ge x) = (x^2 + 1)^2 \\ge x^2 + 1$$",
+                  domain: "Ejecución Simbólica (KLEE)",
+                  example: "Motores de ejecución simbólica como KLEE utilizan sustitución de asignaciones para construir fórmulas de ruta que descubren bugs profundos en drivers de sistemas operativos.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l2-control",
+              name: "Condicional y Secuencia",
+              shortDesc: "if-then-else y composición S1; S2",
+              lecture: "2",
+              lectureLabel: "LECTURA 2",
+              axis: "Estructuras de Control",
+              linkLabel: "L2 · compone flujos con",
+              definition: "El condicional conjuga las implicaciones de ambas ramas (C y ¬C). La composición secuencial evalúa de atrás hacia adelante: wp(S1; S2, R) = wp(S1, wp(S2, R)).",
+              formula: "$$wp(\\text{if } C \\text{ then } A \\text{ else } B, R) = (C \\Rightarrow wp(A,R)) \\land (\\neg C \\Rightarrow wp(B,R))$$",
+              domain: "Compiladores (LLVM SSA)",
+              example: "LLVM convierte bloques condicionales y secuencias en forma SSA aplicando propagación hacia atrás de precondiciones para eliminar código muerto.",
+              children: [
+                {
+                  id: "l2-cond",
+                  name: "Instrucción Condicional",
+                  shortDesc: "Bifurcación lógica if-then-else",
+                  lecture: "2",
+                  lectureLabel: "LECTURA 2",
+                  axis: "Estructuras de Control",
+                  linkLabel: "ramifica caminos en",
+                  definition: "Exige que si la guarda C es verdadera, el estado garantice wp(A, R), y si C es falsa, garantice wp(B, R).",
+                  formula: "$$(C \\Rightarrow wp(A, R)) \\land (\\neg C \\Rightarrow wp(B, R))$$",
+                  domain: "Sistemas de Control",
+                  example: "Permite verificar sistemas de conmutación redundante en aviónica asegurando que tanto el modo primario como el modo respaldo cumplan R.",
+                  children: []
+                },
+                {
+                  id: "l2-sec",
+                  name: "Composición Secuencial",
+                  shortDesc: "Evaluación de atrás hacia adelante",
+                  lecture: "2",
+                  lectureLabel: "LECTURA 2",
+                  axis: "Estructuras de Control",
+                  linkLabel: "encadena instrucciones con",
+                  definition: "Para k instrucciones secuenciales, la wp de la última instrucción actúa como poscondición intermedia de la penúltima, reduciendo todo el bloque a una sola implicación.",
+                  formula: "$$wp(S_1; S_2; \\dots; S_k, R) = wp(S_1, wp(S_2, \\dots wp(S_k, R)))$$",
+                  domain: "Pipelines Financieros",
+                  example: "Garantiza que una secuencia de operaciones de intercambio sin variable auxiliar (a:=a+b; b:=a-b; a:=a-b) invierta exactamente los valores.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // LECTURA 3: PROGRAMAS ITERATIVOS
+        // ==========================================
+        {
+          id: "l3",
+          name: "3. Corrección de Programas Iterativos",
+          shortDesc: "Invariante de ciclo y Teorema de Invarianza",
+          lecture: "3",
+          lectureLabel: "LECTURA 3",
+          axis: "Unidad 2 • Corrección de Ciclos",
+          linkLabel: "L3 · verifica bucles con",
+          definition: "Como la wp de un ciclo es una relación de recurrencia intrincada, la corrección total de estructuras repetitivas (while) se demuestra mediante el Teorema de Invarianza, combinando un invariante P y una cota t.",
+          formula: "$$\\text{Invariante } P \\quad \\land \\quad \\text{Cota } t \\ge T_{\\min}$$",
+          domain: "Sistemas Operativos",
+          example: "En el kernel de Linux, los árboles Rojo-Negro que gestionan áreas de memoria virtual mantienen invariantes estructurales verificados formalmente en cada iteración de rotación y rebalanceo.",
+          children: [
+            {
+              id: "l3-comp",
+              name: "Componentes del Ciclo while",
+              shortDesc: "Invariante de ciclo P y Cota de ciclo t",
+              lecture: "3",
+              lectureLabel: "LECTURA 3",
+              axis: "Programas Iterativos",
+              linkLabel: "L3 · anota bucles con",
+              definition: "Todo ciclo anotado requiere dos elementos: el Invariante P (predicado verdadero antes y después de cada iteración) y la Cota t (función entera decreciente y acotada inferiormente por T_min).",
+              formula: "$$\\{\\text{Inv } P\\} \\quad \\{t = f(\\text{vars}), \\; T_{\\min}\\} \\quad \\text{while } C \\text{ do } S$$",
+              domain: "Ingeniería de Software",
+              example: "En algoritmos fundamentales como Búsqueda Binaria o Ordenamiento por Selección, anotar el invariante P evita errores de índice fuera de rango ('off-by-one').",
+              children: [
+                {
+                  id: "l3-inv",
+                  name: "Invariante de Ciclo (P)",
+                  shortDesc: "Predicado preservado por inducción",
+                  lecture: "3",
+                  lectureLabel: "LECTURA 3",
+                  axis: "Componentes del Ciclo",
+                  linkLabel: "preserva propiedad en",
+                  definition: "Predicado lógico que captura el progreso acumulado del ciclo y permanece verdadero antes de la primera iteración y al final de cada iteración subsiguiente.",
+                  formula: "$$\\text{Inv } P : \\text{suma} = \\sum_{k=1}^{i-1} k \\land 1 \\le i \\le n+1$$",
+                  domain: "Bases de Datos (B-Trees)",
+                  example: "Los motores de almacenamiento mantienen invariantes de ocupación mínima y orden de claves en cada bucle de división de páginas ('page split').",
+                  children: []
+                },
+                {
+                  id: "l3-cota",
+                  name: "Cota de Ciclo (t)",
+                  shortDesc: "Función entera decreciente ≥ T_min",
+                  lecture: "3",
+                  lectureLabel: "LECTURA 3",
+                  axis: "Componentes del Ciclo",
+                  linkLabel: "asegura finitud con",
+                  definition: "Mide una cota superior de las iteraciones restantes. Al disminuir al menos 1 unidad por iteración y tener piso T_min, demuestra matemáticamente que el bucle terminará.",
+                  formula: "$$t = (n + 1) - i, \\quad T_{\\min} = 0$$",
+                  domain: "Sistemas Embebidos (Tiempo Real)",
+                  example: "En frenos ABS automotrices y marcapasos, las cotas de ciclo garantizan el WCET (Worst-Case Execution Time) impidiendo bloqueos infinitos.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l3-teorema",
+              name: "Teorema de Invarianza",
+              shortDesc: "Las 5 obligaciones de prueba formal",
+              lecture: "3",
+              lectureLabel: "LECTURA 3",
+              axis: "Programas Iterativos",
+              linkLabel: "L3 · demuestra corrección en",
+              definition: "Establece que un programa iterativo es totalmente correcto si satisface 5 obligaciones lógicas: 3 de corrección parcial (inicio, mantenimiento, salida) y 2 de terminación (decrecimiento y acotamiento de t).",
+              formula: "$$\\text{Corrección Total} = \\text{Parcial (1, 2, 3)} + \\text{Terminación (4, 5)}$$",
+              domain: "Protocolos Criptográficos",
+              example: "En librerías verificadas como EverCrypt (Firefox/Linux), se prueban las 5 obligaciones del Teorema de Invarianza para certificar ciclos de cifrado libre de fallos.",
+              children: [
+                {
+                  id: "l3-ob-parcial",
+                  name: "1–3. Corrección Parcial",
+                  shortDesc: "Inicio, Mantenimiento y Finalización",
+                  lecture: "3",
+                  lectureLabel: "LECTURA 3",
+                  axis: "Teorema de Invarianza",
+                  linkLabel: "valida estado en",
+                  definition: "(1) {Q} init {P}; (2) {P ∧ C} cuerpo {P} (paso inductivo); (3) [P ∧ ¬C ⇒ R] (al terminar el ciclo se deduce la poscondición R).",
+                  formula: "$$\\{Q\\}\\text{init}\\{P\\} \\;\\land\\; \\{P \\land C\\}S\\{P\\} \\;\\land\\; [P \\land \\neg C \\Rightarrow R]$$",
+                  domain: "Sistemas Bancarios",
+                  example: "Garantiza que un bucle de conciliación contable inicia cuadrado, mantiene el balance en cada transacción y entrega el cierre exacto al terminar.",
+                  children: []
+                },
+                {
+                  id: "l3-ob-term",
+                  name: "4–5. Terminación Finita",
+                  shortDesc: "Decrecimiento de t y piso T_min",
+                  lecture: "3",
+                  lectureLabel: "LECTURA 3",
+                  axis: "Teorema de Invarianza",
+                  linkLabel: "prueba parada en",
+                  definition: "(4) {P ∧ C ∧ t = T} cuerpo {t < T} (la cota disminuye estrictamente); (5) [P ∧ C ⇒ t ≥ T_min] (la cota nunca cae por debajo del mínimo mientras el ciclo siga).",
+                  formula: "$$\\{P \\land C \\land t=T\\}S\\{t<T\\} \\;\\land\\; [P \\land C \\Rightarrow t \\ge T_{\\min}]$$",
+                  domain: "Control Industrial (PLC)",
+                  example: "Evita bucles infinitos en controladores lógicos programables de plantas químicas y redes eléctricas.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // LECTURA 4: ANÁLISIS DE ALGORITMOS
+        // ==========================================
+        {
+          id: "l4",
+          name: "4. Análisis de Eficiencia y Complejidad",
+          shortDesc: "Modelo RAM, T(n) y Notación Asintótica",
+          lecture: "4",
+          lectureLabel: "LECTURA 4",
+          axis: "Unidad 2 • Análisis de Algoritmos",
+          linkLabel: "L4 · evalúa eficiencia con",
+          definition: "Cuantifica los recursos (principalmente tiempo de ejecución) requeridos por un algoritmo en función del tamaño n de la entrada, permitiendo comparar soluciones correctas independientemente del hardware.",
+          formula: "$$T(n) : \\mathbb{N} \\to \\mathbb{R}^+$$",
+          domain: "Motores de Búsqueda",
+          example: "Un buscador web indexa decenas de miles de millones de documentos (n > 10^10). Un algoritmo correcto en O(n^2) tardaría siglos, mientras que uno en O(n log n) se completa en minutos.",
+          children: [
+            {
+              id: "l4-ram",
+              name: "Medición y Modelo RAM",
+              shortDesc: "Teórico vs Experimental y 1 op = 1 unidad",
+              lecture: "4",
+              lectureLabel: "LECTURA 4",
+              axis: "Análisis de Algoritmos",
+              linkLabel: "L4 · abstrae hardware en",
+              definition: "Frente al análisis experimental (dependiente de SO, compilador y CPU), el análisis teórico usa la máquina abstracta Random Access Machine (RAM) donde cada operación elemental cuesta 1 unidad de tiempo.",
+              formula: "$$T(n) = \\sum_{i} o_i \\cdot \\text{freq}_i(n)$$",
+              domain: "Arquitectura Cloud",
+              example: "Permite a arquitectos de nube en AWS o Google Cloud estimar el escalamiento de microservicios antes de desplegarlos en clústeres heterogéneos.",
+              children: []
+            },
+            {
+              id: "l4-comportamiento",
+              name: "Comportamiento de T(n)",
+              shortDesc: "Tasa de crecimiento, Mejor y Peor caso",
+              lecture: "4",
+              lectureLabel: "LECTURA 4",
+              axis: "Análisis de Algoritmos",
+              linkLabel: "L4 · examina instancias en",
+              definition: "Para n grande se ignoran constantes multiplicativas y términos menores porque domina la tasa de crecimiento. Además, la organización de los datos define el Mejor Caso (mínimo tiempo) y el Peor Caso (máximo tiempo).",
+              formula: "$$T_{\\text{mejor}}(n) = an + b \\qquad \\text{vs} \\qquad T_{\\text{peor}}(n) = an^2 + bn + c$$",
+              domain: "Ciberseguridad (Anti-DoS)",
+              example: "Las tablas hash en Java 8+ y Python migran a árboles balanceados porque atacantes enviaban claves diseñadas para forzar colisiones y disparar el peor caso O(n) ('HashDoS').",
+              children: []
+            },
+            {
+              id: "l4-asintotica",
+              name: "Notación Asintótica (O, Ω, Θ)",
+              shortDesc: "Cotas superior, inferior y ajustada",
+              lecture: "4",
+              lectureLabel: "LECTURA 4",
+              axis: "Análisis de Algoritmos",
+              linkLabel: "L4 · clasifica crecimiento en",
+              definition: "Formaliza el orden de crecimiento (Knuth, 1976): O(g(n)) acota superiormente (peor caso); Ω(g(n)) acota inferiormente (mejor caso); Θ(g(n)) establece una cota ajustada exacta.",
+              formula: "$$f(n) = \\Theta(g(n)) \\iff f(n) = O(g(n)) \\land f(n) = \\Omega(g(n))$$",
+              domain: "Bases de Datos (Índices B+ Tree)",
+              example: "El optimizador de consultas de MySQL (InnoDB) usa las cotas Θ(log n) para búsqueda por índice B+ Tree frente a Θ(n) para Full Table Scan al elegir planes de ejecución.",
+              children: [
+                {
+                  id: "l4-big-o",
+                  name: "O Grande — O(g(n))",
+                  shortDesc: "Cota superior: f(n) ≤ c·g(n)",
+                  lecture: "4",
+                  lectureLabel: "LECTURA 4",
+                  axis: "Notación Asintótica",
+                  linkLabel: "acota por arriba con",
+                  definition: "Existen constantes positivas c y n0 tales que f(n) ≤ c·g(n) para todo n > n0. Garantiza que el algoritmo nunca crecerá más rápido que g(n) en el peor caso.",
+                  formula: "$$f(n) = O(g(n)) \\iff \\exists c, n_0 > 0 : \\forall n > n_0, \\; f(n) \\le c \\cdot g(n)$$",
+                  domain: "SLAs de Ingeniería",
+                  example: "Define acuerdos de nivel de servicio (SLA) de latencia máxima garantizada en APIs de alta concurrencia.",
+                  children: []
+                },
+                {
+                  id: "l4-omega-theta",
+                  name: "Omega Ω y Theta Θ",
+                  shortDesc: "Cota inferior Ω y cota ajustada Θ",
+                  lecture: "4",
+                  lectureLabel: "LECTURA 4",
+                  axis: "Notación Asintótica",
+                  linkLabel: "acota exacta/inferior con",
+                  definition: "Ω(g(n)) garantiza f(n) ≥ c·g(n) (cota inferior / mejor caso); Θ(g(n)) atrapa f(n) entre c1·g(n) y c2·g(n) demostrando tasa de crecimiento exacta.",
+                  formula: "$$c_1 \\cdot g(n) \\le f(n) \\le c_2 \\cdot g(n) \\quad \\forall n > n_0$$",
+                  domain: "Teoría de Ordenamiento",
+                  example: "Demuestra que todo algoritmo de ordenamiento basado en comparaciones requiere Ω(n log n) operaciones en el peor caso.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // LECTURA 5: DIVIDIR Y CONQUISTAR
+        // ==========================================
+        {
+          id: "l5",
+          name: "5. Estrategia Dividir y Conquistar",
+          shortDesc: "Fases recursivas y Teorema Maestro",
+          lecture: "5",
+          lectureLabel: "LECTURA 5",
+          axis: "Unidad 3 • Dividir y Conquistar",
+          linkLabel: "L5 · resuelve recursivamente con",
+          definition: "Paradigma de diseño que particiona recursivamente una instancia en subproblemas independientes de menor tamaño e idéntica naturaleza hasta casos base atómicos, combinando luego sus soluciones para superar barreras cuadráticas.",
+          formula: "$$T(n) = aT\\left(\\frac{n}{b}\\right) + \\Theta(n^c), \\qquad a \\ge 1, \\; b > 1$$",
+          domain: "Big Data (Apache Spark)",
+          example: "En Apache Spark y Hadoop MapReduce, ordenar terabytes de logs se realiza particionando datos entre nodos (División), ordenando localmente (Conquista) y ejecutando un k-way Merge Sort distribuido (Combinación) en O(n log n).",
+          children: [
+            {
+              id: "l5-fases",
+              name: "Fases del Paradigma",
+              shortDesc: "División, Conquista y Combinación",
+              lecture: "5",
+              lectureLabel: "LECTURA 5",
+              axis: "Dividir y Conquistar",
+              linkLabel: "L5 · estructura algoritmos en",
+              definition: "Todo algoritmo Dividir y Conquistar se articula en tres etapas: (1) División del problema en subinstancias, (2) Conquista recursiva hasta tamaño trivial (n ≤ 1), y (3) Combinación creativa de subsoluciones.",
+              formula: "$$\\text{MergeSort}: \\; T(n) = 2T(n/2) + \\Theta(n) \\implies \\Theta(n \\log n)$$",
+              domain: "Librerías Estándar (Timsort)",
+              example: "Python y Java utilizan Timsort (híbrido basado en Merge Sort) como algoritmo estándar de ordenamiento por su estabilidad y garantía Θ(n log n) en el peor caso.",
+              children: [
+                {
+                  id: "l5-div-conq",
+                  name: "División y Conquista",
+                  shortDesc: "Partición en a subproblemas de tamaño n/b",
+                  lecture: "5",
+                  lectureLabel: "LECTURA 5",
+                  axis: "Fases Recursivas",
+                  linkLabel: "reduce tamaño por",
+                  definition: "Divide la entrada de tamaño n en a subproblemas de tamaño n/b y los resuelve recursivamente hasta alcanzar el caso base O(1).",
+                  formula: "$$\\text{if } n \\le 1 \\text{ then return } \\quad \\text{else } \\text{ordenar}(a); \\; \\text{ordenar}(b)$$",
+                  domain: "Computación Paralela",
+                  example: "Al ser subproblemas independientes, las llamadas recursivas se ejecutan en paralelo sobre múltiples núcleos mediante frameworks como Fork/Join en Java.",
+                  children: []
+                },
+                {
+                  id: "l5-comb",
+                  name: "Combinación (Mezcla)",
+                  shortDesc: "Fusión ordenada de subsoluciones",
+                  lecture: "5",
+                  lectureLabel: "LECTURA 5",
+                  axis: "Fases Recursivas",
+                  linkLabel: "integra resultados en",
+                  definition: "Fase clave donde se ensamblan las respuestas parciales (ej. el procedimiento mezcla(a, b, arr) que fusiona dos arreglos ordenados en tiempo lineal Θ(n)).",
+                  formula: "$$\\text{Costo Combinación } f(n) = \\Theta(n^c)$$",
+                  domain: "Motores de Búsqueda",
+                  example: "Los buscadores distribuidos fusionan listas invertidas ordenadas provenientes de múltiples shards usando mezcla lineal.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l5-maestro",
+              name: "Recurrencias y Teorema Maestro",
+              shortDesc: "Casos I, II y III (Strassen, Merge, Hoare)",
+              lecture: "5",
+              lectureLabel: "LECTURA 5",
+              axis: "Dividir y Conquistar",
+              linkLabel: "L5 · resuelve recurrencias con",
+              definition: "Permite determinar directamente el orden asintótico Θ de recurrencias T(n) = aT(n/b) + Θ(n^c) comparando el exponente crítico log_b(a) contra el exponente de combinación c.",
+              formula: "$$\\text{Comparar } c \\; \\text{ vs } \\; \\log_b a$$",
+              domain: "Procesamiento de Señales (FFT)",
+              example: "La Transformada Rápida de Fourier (FFT) usa T(n) = 2T(n/2) + Θ(n) (Caso II), habilitando telecomunicaciones 5G, Wi-Fi y compresión de audio en tiempo real.",
+              children: [
+                {
+                  id: "l5-caso1",
+                  name: "Caso I: c < log_b(a)",
+                  shortDesc: "Domina recursión: Θ(n^{log_b a})",
+                  lecture: "5",
+                  lectureLabel: "LECTURA 5",
+                  axis: "Teorema Maestro",
+                  linkLabel: "evalúa hojas con",
+                  definition: "El costo de las hojas del árbol de recursión domina el tiempo total. Ejemplo: Multiplicación de matrices de Strassen (a=7, b=2, c=2 → Θ(n^{log_2 7}) ≈ Θ(n^{2.81})).",
+                  formula: "$$c < \\log_b a \\implies T(n) = \\Theta\\left(n^{\\log_b a}\\right)$$",
+                  domain: "Gráficos 3D e IA",
+                  example: "Acelera multiplicación de matrices densas en álgebra lineal numérica y entrenamiento de redes neuronales.",
+                  children: []
+                },
+                {
+                  id: "l5-caso2-3",
+                  name: "Casos II y III: c ≥ log_b(a)",
+                  shortDesc: "Equilibrio Θ(n^c log n) o Raíz Θ(n^c)",
+                  lecture: "5",
+                  lectureLabel: "LECTURA 5",
+                  axis: "Teorema Maestro",
+                  linkLabel: "evalúa niveles/raíz con",
+                  definition: "Caso II (c = log_b a): todos los niveles cuestan igual, T(n) = Θ(n^c log n) (Merge Sort). Caso III (c > log_b a): domina la raíz, T(n) = Θ(n^c) (Selección de Hoare / Quickselect con a=1, b=2, c=1 → Θ(n)).",
+                  formula: "$$c = \\log_b a \\implies \\Theta(n^c \\log n) \\qquad c > \\log_b a \\implies \\Theta(n^c)$$",
+                  domain: "Analítica de Datos",
+                  example: "Quickselect (Caso III) calcula medianas y percentiles en millones de métricas en tiempo lineal promedio Θ(n) sin ordenar todo el dataset.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // LECTURA 6: PROGRAMACIÓN DINÁMICA
+        // ==========================================
+        {
+          id: "l6",
+          name: "6. Programación Dinámica",
+          shortDesc: "Subproblemas superpuestos y Bottom-Up",
+          lecture: "6",
+          lectureLabel: "LECTURA 6",
+          axis: "Unidad 3 • Programación Dinámica",
+          linkLabel: "L6 · optimiza subproblemas con",
+          definition: "Técnica de diseño que transforma recurrencias con llamadas repetidas de complejidad exponencial en algoritmos polinómicos, resolviendo subproblemas de menor a mayor tamaño (Bottom-Up) y guardando resultados en memoria.",
+          formula: "$$O(2^n) \\; \\xrightarrow{\\text{Tabulación Bottom-Up}} \\; \\Theta(n) \\text{ o } \\Theta(mn)$$",
+          domain: "Enrutamiento de Redes (BGP)",
+          example: "Los protocolos de enrutamiento de vector de distancia (Bellman-Ford / BGP en Internet) construyen iterativamente tablas de caminos mínimos desde 1 salto hasta n-1 saltos sin recalcular subrutas exponencialmente.",
+          children: [
+            {
+              id: "l6-principios",
+              name: "Principios Fundamentales",
+              shortDesc: "Superposición, Bottom-Up y Tabulación",
+              lecture: "6",
+              lectureLabel: "LECTURA 6",
+              axis: "Programación Dinámica",
+              linkLabel: "L6 · evita recálculos mediante",
+              definition: "Se aplica cuando el árbol recursivo invoca múltiples veces los mismos parámetros. Utiliza una estructura de datos auxiliar (arreglo/matriz) y evaluación iterativa hacia arriba desde los casos base.",
+              formula: "$$\\text{Casos Base} \\; \\longrightarrow \\; \\text{Subproblemas Intermedios} \\; \\longrightarrow \\; \\text{Solución } [n]$$",
+              domain: "Sistemas Financieros",
+              example: "En valoración de opciones financieras (árboles binomiales) y optimización de portafolios, evita recalcular estados de precios repetidos.",
+              children: [
+                {
+                  id: "l6-superpuestos",
+                  name: "Subproblemas Superpuestos",
+                  shortDesc: "Explosión exponencial en recursión pura",
+                  lecture: "6",
+                  lectureLabel: "LECTURA 6",
+                  axis: "Principios PD",
+                  linkLabel: "detecta redundancia en",
+                  definition: "En recursión ingenua (Top-Down sin memoria), fib(n-k) se recalcula fib(k+1) veces, produciendo Ω(√2^n) y O(2^n) llamadas innecesarias.",
+                  formula: "$$T(n) = T(n-1) + T(n-2) + \\Theta(1) \\in \\Omega(\\sqrt{2}^n)$$",
+                  domain: "Optimización de Compiladores",
+                  example: "Identifica expresiones comunes repetidas en grafos acíclicos dirigidos (DAG) de código intermedio.",
+                  children: []
+                },
+                {
+                  id: "l6-bottomup",
+                  name: "Enfoque Bottom-Up y Memoria",
+                  shortDesc: "Construcción iterativa desde casos base",
+                  lecture: "6",
+                  lectureLabel: "LECTURA 6",
+                  axis: "Principios PD",
+                  linkLabel: "tabula soluciones con",
+                  definition: "Invierte el orden de evaluación: primero llena los casos base en un arreglo o matriz y luego avanza iterativamente hasta el tamaño original.",
+                  formula: "$$\\text{for } i := 2 \\text{ to } n : \\; F[i] := F[i-1] + F[i-2]$$",
+                  domain: "Motores de Caché",
+                  example: "Fundamenta las estrategias de memoización y pre-cálculo incremental en sistemas de caché distribuida como Redis.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l6-modelos",
+              name: "Modelos Clásicos de PD",
+              shortDesc: "Fibonacci Θ(n) y Distancia de Edición Θ(mn)",
+              lecture: "6",
+              lectureLabel: "LECTURA 6",
+              axis: "Programación Dinámica",
+              linkLabel: "L6 · resuelve problemas en",
+              definition: "Demuestra el salto de eficiencia en dos problemas canónicos: la sucesión de Fibonacci (de exponencial a lineal Θ(n)) y la Distancia de Edición de Levenshtein (de Ω(√3^{m+n}) a Θ(mn)).",
+              formula: "$$D[i][j] = \\begin{cases} D[i-1][j-1] & S[i-1]=T[j-1] \\\\ 1 + \\min(D[i-1][j-1], D[i][j-1], D[i-1][j]) & S[i-1]\\ne T[j-1] \\end{cases}$$",
+              domain: "Bioinformática y Buscadores",
+              example: "En alineamiento de secuencias de ADN (BLAST) y en el corrector 'Quizás quisiste decir' de Google Search, la Distancia de Edición mide similitud de cadenas en tiempo cuadrático polinómico.",
+              children: [
+                {
+                  id: "l6-fib",
+                  name: "Sucesión de Fibonacci",
+                  shortDesc: "Arreglo F[0..n] en tiempo lineal Θ(n)",
+                  lecture: "6",
+                  lectureLabel: "LECTURA 6",
+                  axis: "Modelos Clásicos",
+                  linkLabel: "linealiza recurrencia en",
+                  definition: "Almacena F[0]=0 y F[1]=1 y calcula cada término una sola vez en un ciclo de n-1 pasos, reduciendo la complejidad de O(2^n) a Θ(n).",
+                  formula: "$$\\text{Complejidad}: \\; \\Theta(n) \\text{ tiempo}, \\; \\Theta(n) \\text{ espacio}$$",
+                  domain: "Generación Pseudoaleatoria",
+                  example: "Generadores de Fibonacci con retardo ('Lagged Fibonacci Generators') usados en simulaciones estocásticas.",
+                  children: []
+                },
+                {
+                  id: "l6-levenshtein",
+                  name: "Distancia de Edición",
+                  shortDesc: "Matriz D[m+1][n+1] en tiempo Θ(mn)",
+                  lecture: "6",
+                  lectureLabel: "LECTURA 6",
+                  axis: "Modelos Clásicos",
+                  linkLabel: "minimiza cambios en",
+                  definition: "Calcula el mínimo número de inserciones, eliminaciones y sustituciones para transformar una cadena S[0..m-1] en T[0..n-1] llenando una tabla bidimensional.",
+                  formula: "$$\\text{Complejidad}: \\; \\Theta(m \\cdot n)$$",
+                  domain: "Control de Versiones (Git diff)",
+                  example: "La herramienta 'git diff' utiliza variantes de programación dinámica para calcular el conjunto mínimo de líneas modificadas entre dos commits.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // LECTURA 7: CLASES P, NP Y NP-COMPLETO
+        // ==========================================
+        {
+          id: "l7",
+          name: "7. Clases P, NP y NP-Completo",
+          shortDesc: "Tratabilidad, Certificados y Reducción de Karp",
+          lecture: "7",
+          lectureLabel: "LECTURA 7",
+          axis: "Unidad 4 • Intratabilidad",
+          linkLabel: "L7 · clasifica intratabilidad en",
+          definition: "Desplaza el foco de estudio desde algoritmos individuales hacia la dificultad intrínseca de los problemas de decisión (salida booleana), clasificándolos en tratables (Clase P) o presuntamente intratables (NP-Completo).",
+          formula: "$$P \\subseteq NP \\qquad \\text{¿Es } P = NP \\text{ o } P \\ne NP?$$",
+          domain: "Criptografía y Ciberseguridad",
+          example: "Toda la seguridad de HTTPS/TLS, banca electrónica y firmas digitales descansa sobre la hipótesis P ≠ NP: verificar una firma o multiplicar primos es polinómico (P), pero romper la clave sin certificado es intratable.",
+          children: [
+            {
+              id: "l7-decision-p-np",
+              name: "Problemas de Decisión, P y NP",
+              shortDesc: "Tratabilidad O(n^k) y Verificador polinómico",
+              lecture: "7",
+              lectureLabel: "LECTURA 7",
+              axis: "Clases de Complejidad",
+              linkLabel: "L7 · delimita tratabilidad con",
+              definition: "Los problemas de decisión responden verdadero/falso. La Clase P contiene los resolubles en tiempo polinómico O(n^k) determinista; la Clase NP contiene aquellos cuyas soluciones candidatas (certificados) son verificables en tiempo polinómico.",
+              formula: "$$P = \\bigcup_{k \\ge 1} \\text{DTIME}(n^k) \\subseteq NP$$",
+              domain: "Verificación de Hardware (Intel/AMD)",
+              example: "Los verificadores SAT comprobaron en tiempo polinómico si una asignación de señales eléctricas (certificado) satisface millones de compuertas lógicas en microprocesadores.",
+              children: [
+                {
+                  id: "l7-clase-p",
+                  name: "Clase P (Tratables)",
+                  shortDesc: "Algoritmo determinista O(n^k)",
+                  lecture: "7",
+                  lectureLabel: "LECTURA 7",
+                  axis: "Clases P y NP",
+                  linkLabel: "resuelve eficientemente en",
+                  definition: "Problemas para los que existe un algoritmo determinista polinómico (ej. primalidad, subcadenas, camino Euleriano, 2-SAT). Se consideran tratables en la práctica.",
+                  formula: "$$T(n) = O(n^k), \\quad k \\text{ constante}$$",
+                  domain: "Redes y Telecomunicaciones",
+                  example: "Encontrar rutas mínimas sin restricciones NP-duras o verificar conectividad de red se resuelve en tiempo polinómico.",
+                  children: []
+                },
+                {
+                  id: "l7-clase-np",
+                  name: "Clase NP (Certificado y Verificador)",
+                  shortDesc: "Verificación determinista polinómica",
+                  lecture: "7",
+                  lectureLabel: "LECTURA 7",
+                  axis: "Clases P y NP",
+                  linkLabel: "verifica soluciones con",
+                  definition: "Un problema está en NP si dado un certificado (secuencia de elecciones), un programa determinista llamado verificador comprueba en tiempo polinómico que la instancia es verdadera.",
+                  formula: "$$\\exists \\text{ Verificador } V(x, c) \\text{ en } O(|x|^k)$$",
+                  domain: "Zero-Knowledge Proofs (Blockchain)",
+                  example: "Protocolos zk-SNARKs en Ethereum permiten probar que se posee un certificado válido de una transacción sin revelar los datos privados.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l7-npc",
+              name: "Intratabilidad y NP-Completo",
+              shortDesc: "Reducción de Karp, 3-SAT, Hamiltoniano y Clique",
+              lecture: "7",
+              lectureLabel: "LECTURA 7",
+              axis: "Clases de Complejidad",
+              linkLabel: "L7 · demuestra dureza mediante",
+              definition: "Un problema B es NP-Completo si está en NP y todo problema de NP se reduce a él en tiempo polinómico (Reducción de Karp A ≤_p B). Si algún problema NP-Completo tuviera solución en P, entonces P = NP.",
+              formula: "$$A \\in \\text{NP-C} \\;\\land\\; B \\in NP \\;\\land\\; (A \\le_p B) \\implies B \\in \\text{NP-C}$$",
+              domain: "Logística Global (UPS / Amazon)",
+              example: "La optimización de rutas de entrega con ventanas de tiempo generaliza el Camino Hamiltoniano (NP-Completo); al probar su intratabilidad mediante reducciones, se usan heurísticas y solvers aproximados.",
+              children: [
+                {
+                  id: "l7-karp",
+                  name: "Reducción de Karp (A ≤_p B)",
+                  shortDesc: "Transformación polinómica equivalente",
+                  lecture: "7",
+                  lectureLabel: "LECTURA 7",
+                  axis: "NP-Completitud",
+                  linkLabel: "transfiere dificultad por",
+                  definition: "Transforma en tiempo polinómico cualquier instancia de A en una instancia de B preservando idéntica respuesta booleana. Demuestra que B es al menos tan difícil como A.",
+                  formula: "$$x \\in A \\iff f(x) \\in B, \\quad f \\text{ computable en } O(n^k)$$",
+                  domain: "Investigación de Operaciones",
+                  example: "Permite traducir problemas industriales de asignación de horarios o frecuencias de radio a instancias estándar de SAT para resolverlos con motores comerciales.",
+                  children: []
+                },
+                {
+                  id: "l7-canonicos",
+                  name: "3-SAT, Hamiltoniano y Clique",
+                  shortDesc: "Problemas NP-Completos fundamentales",
+                  lecture: "7",
+                  lectureLabel: "LECTURA 7",
+                  axis: "NP-Completitud",
+                  linkLabel: "ejemplifica intratabilidad con",
+                  definition: "3-SAT (satisfacibilidad booleana con ≤3 literales por cláusula, Teorema de Cook 1971), Camino Hamiltoniano (visitar cada vértice una vez) y Clique de tamaño k (subgrafo completo de k nodos).",
+                  formula: "$$\\text{3-SAT} \\le_p \\text{Clique}(G, k) \\qquad \\text{3-SAT} \\le_p \\text{CaminoHamiltoniano}(G)$$",
+                  domain: "Análisis de Redes Sociales",
+                  example: "Detectar comunidades máximas totalmente conectadas en redes sociales o interacciones de proteínas corresponde al problema del Clique máximo.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // LECTURA 8: ALGORITMOS VORACES (GREEDY)
+        // ==========================================
+        {
+          id: "l8",
+          name: "8. Algoritmos Voraces (Greedy)",
+          shortDesc: "Óptimos locales y Codificación de Huffman",
+          lecture: "8",
+          lectureLabel: "LECTURA 8",
+          axis: "Unidad 4 • Algoritmos Voraces",
+          linkLabel: "L8 · optimiza por etapas con",
+          definition: "Estrategia de optimización que construye soluciones paso a paso tomando en cada etapa la decisión óptima local más prometedora de manera irrevocable, logrando óptimos globales en estructuras adecuadas o aproximaciones rápidas en problemas intratables.",
+          formula: "$$\\text{Elección Voraz}: \\; \\arg\\min_{x \\in C_i} \\text{costo}(x) \\quad \\text{(sin retroceso)}$$",
+          domain: "Compresión Multimedia (ZIP / JPEG)",
+          example: "Los estándares ZIP, GZIP, PNG, JPEG y MP3 emplean la Codificación Voraz de Huffman como etapa final de compresión entrópica para reducir el tamaño de archivos y tráfico web HTTP/2.",
+          children: [
+            {
+              id: "l8-estrategia",
+              name: "Estrategia Greedy y Canonicidad",
+              shortDesc: "Decisión irrevocable y Cambio de Monedas",
+              lecture: "8",
+              lectureLabel: "LECTURA 8",
+              axis: "Algoritmos Voraces",
+              linkLabel: "L8 · decide localmente en",
+              definition: "En cada etapa elige la mejor opción inmediata sin revisar decisiones previas. En el problema de cambio de monedas, alcanza el óptimo global si el sistema monetario es canónico (ej. {50, 20, 10, 5, 1}), pero puede dar soluciones subóptimas en sistemas no canónicos.",
+              formula: "$$C = 32, \\; \\{5,4,3,1\\} : \\; \\text{Voraz} = 8 \\text{ monedas} > \\text{Óptimo} = 7 \\text{ monedas}$$",
+              domain: "Cajeros Automáticos y Redes",
+              example: "Los sistemas monetarios internacionales (USD, EUR, COP) están diseñados como sistemas canónicos para que el algoritmo voraz dispense siempre el mínimo de billetes en O(1).",
+              children: [
+                {
+                  id: "l8-eleccion",
+                  name: "Elección Óptima Local",
+                  shortDesc: "Construcción incremental sin backtracking",
+                  lecture: "8",
+                  lectureLabel: "LECTURA 8",
+                  axis: "Estrategia Voraz",
+                  linkLabel: "selecciona etapa por",
+                  definition: "A diferencia de la Programación Dinámica que evalúa múltiples subproblemas antes de decidir, el algoritmo voraz toma una única decisión definitiva en cada paso.",
+                  formula: "$$M_i = C \\text{ div } d_i, \\quad C \\leftarrow C - d_i \\cdot M_i$$",
+                  domain: "Planificación de CPU (OS)",
+                  example: "El planificador Shortest Job First (SJF) ejecuta primero el proceso de menor ráfaga de CPU para minimizar el tiempo promedio de espera.",
+                  children: []
+                },
+                {
+                  id: "l8-canonico",
+                  name: "Óptimo vs. Aproximación",
+                  shortDesc: "Sistemas canónicos vs problemas intratables",
+                  lecture: "8",
+                  lectureLabel: "LECTURA 8",
+                  axis: "Estrategia Voraz",
+                  linkLabel: "garantiza calidad según",
+                  definition: "Cuando el problema posee propiedad de elección voraz y subestructura óptima produce el óptimo global exacto; en problemas NP-Completos sirve como heurística de aproximación ultrarrápida.",
+                  formula: "$$\\text{Canónico} \\Rightarrow \\text{Óptimo Global} \\qquad \\text{NP-C} \\Rightarrow \\text{Heurística Rápida}$$",
+                  domain: "Enrutamiento OSPF (Dijkstra)",
+                  example: "El algoritmo de Dijkstra en routers de Internet selecciona vorazmente el nodo no visitado de menor distancia acumulada para calcular rutas óptimas.",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "l8-huffman",
+              name: "Codificación de Huffman",
+              shortDesc: "Árbol binario óptimo libre de prefijos",
+              lecture: "8",
+              lectureLabel: "LECTURA 8",
+              axis: "Algoritmos Voraces",
+              linkLabel: "L8 · comprime datos mediante",
+              definition: "Algoritmo voraz óptimo para compresión sin pérdida que construye un árbol binario de abajo hacia arriba uniendo iterativamente los dos subárboles de menor frecuencia, asignando códigos binarios más cortos a los símbolos más frecuentes.",
+              formula: "$$B(T) = \\sum_{c \\in C} \\text{freq}(c) \\cdot d_T(c) \\quad \\text{mínimo}$$",
+              domain: "Telecomunicaciones y Almacenamiento",
+              example: "Reduce el tamaño de transmisión de texto y flujos multimedia entre 20% y 50% frente a codificación de longitud fija.",
+              children: [
+                {
+                  id: "l8-huff-arbol",
+                  name: "Construcción por Frecuencias",
+                  shortDesc: "Fusión voraz de los dos menores pesos",
+                  lecture: "8",
+                  lectureLabel: "LECTURA 8",
+                  axis: "Codificación de Huffman",
+                  linkLabel: "construye árbol por",
+                  definition: "Crea nodos hoja con la frecuencia de cada símbolo y combina repetidamente los dos árboles de menor peso sumando sus frecuencias hasta obtener un único árbol binario.",
+                  formula: "$$w(\\text{padre}) = w(\\text{izq}) + w(\\text{der}), \\qquad O(n \\log n)$$",
+                  domain: "Formatos DEFLATE / GZIP",
+                  example: "Utiliza colas de prioridad (Min-Heaps) para extraer en O(log n) los dos símbolos menos frecuentes en cada iteración.",
+                  children: []
+                },
+                {
+                  id: "l8-huff-prefijos",
+                  name: "Códigos Libres de Prefijos",
+                  shortDesc: "Decodificación única sin ambigüedad",
+                  lecture: "8",
+                  lectureLabel: "LECTURA 8",
+                  axis: "Codificación de Huffman",
+                  linkLabel: "garantiza lectura con",
+                  definition: "Al situar todos los símbolos exclusivamente en las hojas del árbol (0 = izquierda, 1 = derecha), ningún código binario es prefijo de otro, permitiendo decodificación instantánea y unívoca.",
+                  formula: "$$\\text{'Horroroso'}: \\; 18\\text{ bits (fijo)} \\; \\longrightarrow \\; 16\\text{ bits (Huffman)}$$",
+                  domain: "Compresión de Cabeceras HPACK",
+                  example: "El protocolo HTTP/2 emplea una tabla estática de códigos Huffman libres de prefijos para comprimir cabeceras web.",
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+
+        // ==========================================
+        // 9. ENLACES CRUZADOS ENTRE LECTURAS (EC)
+        // ==========================================
+        {
+          id: "ec",
+          name: "9. Enlaces Cruzados entre Lecturas",
+          shortDesc: "Articulación transversal L1 → L2 → ... → L8 → L1",
+          lecture: "9",
+          lectureLabel: "ENLACES CRUZADOS",
+          axis: "Transversalidad Unidades 1 a 4",
+          linkLabel: "EC · integra conceptualmente",
+          definition: "Sintetiza los 8 puentes lógicos y metodológicos que conectan todo el curso en un ciclo cerrado: desde la especificación formal (L1) y precondición más débil (L2), pasando por invariantes y cotas de ciclo (L3), complejidad asintótica (L4), paradigmas de diseño (L5–L6) e intratabilidad (L7), hasta los algoritmos voraces (L8) cuya optimalidad debe demostrarse con Lógica de Hoare (L1).",
+          formula: "$$\\text{L1} \\xrightarrow{wp} \\text{L2} \\xrightarrow{P,t} \\text{L3} \\xrightarrow{T(n)} \\text{L4} \\xrightarrow{\\text{Maestro}} \\text{L5} \\xrightarrow{\\text{PD}} \\text{L6} \\xrightarrow{P/NP} \\text{L7} \\xrightarrow{\\text{Greedy}} \\text{L8} \\xrightarrow{\\{Q\\}S\\{R\\}} \\text{L1}$$",
+          domain: "Arquitectura de Algoritmos Críticos",
+          example: "En ingeniería de alto nivel, un algoritmo no solo debe diseñarse con el paradigma adecuado (Dividir y Conquistar, PD o Voraz) y analizarse asintóticamente, sino también verificarse formalmente mediante contratos e invariantes.",
+          children: [
+            {
+              id: "ec-1-2",
+              name: "De Lectura 1 a Lectura 2",
+              shortDesc: "Tripla {Q}S{R} se valida mediante [Q ⇒ wp(S, R)]",
+              lecture: "9",
+              lectureLabel: "ENLACE L1 → L2",
+              axis: "Puente Axiomático - Deductivo",
+              linkLabel: "EC · operacionaliza tripla con",
+              definition: "La validez declarativa de una tripla de Hoare {Q}S{R} (Lectura 1) se demuestra deductivamente en la Lectura 2 calculando hacia atrás la precondición más débil wp(S, R) y probando [Q ⇒ wp(S, R)].",
+              formula: "$$\\{Q\\} \\, S \\, \\{R\\} \\text{ válida} \\iff [Q \\Rightarrow wp(S, R)]$$",
+              domain: "Verificación Deductiva",
+              example: "Herramientas como Frama-C y Dafny traducen contratos de Hoare en implicaciones wp para validarlas automáticamente.",
+              children: []
+            },
+            {
+              id: "ec-2-3",
+              name: "De Lectura 2 a Lectura 3",
+              shortDesc: "wp en ciclos se sustituye por Teorema de Invarianza (P y t)",
+              lecture: "9",
+              lectureLabel: "ENLACE L2 → L3",
+              axis: "Puente Secuencial - Iterativo",
+              linkLabel: "EC · resuelve bucles con",
+              definition: "Como calcular wp directamente sobre un ciclo while genera una relación de recurrencia intrincada, la Lectura 3 la sustituye mediante el Teorema de Invarianza usando un invariante P y una cota t.",
+              formula: "$$wp(\\text{while } C \\text{ do } S, R) \\; \\xrightarrow{\\text{sustituido por}} \\; \\text{Invariante } P + \\text{Cota } t$$",
+              domain: "Analizadores Estáticos",
+              example: "Aplica wp solo al cuerpo interno del bucle ({P ∧ C} S {P}) mientras verifica terminación con t.",
+              children: []
+            },
+            {
+              id: "ec-3-4",
+              name: "De Lectura 3 a Lectura 4",
+              shortDesc: "Cota de ciclo t determina Número de operaciones T(n)",
+              lecture: "9",
+              lectureLabel: "ENLACE L3 → L4",
+              axis: "Puente Terminación - Complejidad",
+              linkLabel: "EC · cuantifica iteraciones para",
+              definition: "La función cota entera t (Lectura 3), que acota el número máximo de iteraciones restantes hasta T_min, proporciona directamente el conteo de repeticiones de bucles en el modelo RAM para formular T(n) en la Lectura 4.",
+              formula: "$$k \\le t_0 - T_{\\min} \\implies T(n) = O(t_0(n))$$",
+              domain: "Análisis WCET",
+              example: "Los analizadores de tiempo de ejecución en peor caso (WCET) usan cotas de ciclo para certificar tiempos máximos de respuesta.",
+              children: []
+            },
+            {
+              id: "ec-4-5",
+              name: "De Lectura 4 a Lectura 5",
+              shortDesc: "Superar peor caso Θ(n²) mediante Dividir y Conquistar",
+              lecture: "9",
+              lectureLabel: "ENLACE L4 → L5",
+              axis: "Puente Análisis - Diseño Recursivo",
+              linkLabel: "EC · mejora cotas con",
+              definition: "Cuando el análisis asintótico (Lectura 4) revela que algoritmos iterativos como Burbuja o Selección toman Θ(n²), Dividir y Conquistar (Lectura 5) reduce la complejidad a Θ(n log n) mediante recurrencias resueltas por el Teorema Maestro.",
+              formula: "$$\\Theta(n^2) \\; \\xrightarrow{T(n)=2T(n/2)+\\Theta(n)} \\; \\Theta(n \\log n)$$",
+              domain: "Ordenamiento a Gran Escala",
+              example: "Sustitución de algoritmos cuadráticos por Merge Sort / Timsort en motores de bases de datos.",
+              children: []
+            },
+            {
+              id: "ec-5-6",
+              name: "De Lectura 5 a Lectura 6",
+              shortDesc: "Subproblemas solapados exigen Programación Dinámica",
+              lecture: "9",
+              lectureLabel: "ENLACE L5 → L6",
+              axis: "Puente Recursión - Tabulación",
+              linkLabel: "EC · evita solapamiento con",
+              definition: "Mientras Dividir y Conquistar (Lectura 5) requiere subproblemas independientes, cuando la recurrencia repite invocaciones idénticas (ej. Fibonacci o Distancia de Edición), la Programación Dinámica (Lectura 6) elimina la explosión exponencial mediante tabulación Bottom-Up.",
+              formula: "$$O(2^n) \\; \\xrightarrow{\\text{Bottom-Up}} \\; \\Theta(n) \\qquad \\Omega(\\sqrt{3}^{m+n}) \\; \\xrightarrow{\\text{Matriz } D} \\; \\Theta(mn)$$",
+              domain: "Bioinformática y NLP",
+              example: "Transforma búsquedas recursivas intratables en algoritmos polinómicos tabulados.",
+              children: []
+            },
+            {
+              id: "ec-6-7",
+              name: "De Lectura 6 a Lectura 7",
+              shortDesc: "Algoritmos polinómicos definen la frontera de Clase P",
+              lecture: "9",
+              lectureLabel: "ENLACE L6 → L7",
+              axis: "Puente Polinómico - Intratabilidad",
+              linkLabel: "EC · delimita frontera de",
+              definition: "Las soluciones polinómicas O(n^k) obtenidas mediante Dividir y Conquistar y Programación Dinámica definen los problemas tratables de la Clase P (Lectura 7), contrastando con los problemas NP-Completos donde no se conoce algoritmo polinómico.",
+              formula: "$$\\text{PD / DyC } \\in O(n^k) \\implies \\text{Problema} \\in P \\subseteq NP$$",
+              domain: "Teoría de la Computabilidad",
+              example: "Distingue problemas de grafos tratables (caminos mínimos) de intratables (Camino Hamiltoniano, Clique).",
+              children: []
+            },
+            {
+              id: "ec-7-8",
+              name: "De Lectura 7 a Lectura 8",
+              shortDesc: "Ante intratabilidad NP-C, Voraces ofrecen aproximación",
+              lecture: "9",
+              lectureLabel: "ENLACE L7 → L8",
+              axis: "Puente Intratabilidad - Heurística",
+              linkLabel: "EC · afronta dureza NP con",
+              definition: "Cuando un problema pertenece a NP-Completo (Lectura 7) y buscar el óptimo global exacto es inviable, los Algoritmos Voraces (Lectura 8) ofrecen heurísticas rápidas de aproximación (o soluciones exactas si existe estructura canónica).",
+              formula: "$$\\text{Problema} \\in \\text{NP-C} \\; \\xrightarrow{\\text{Greedy}} \\; \\text{Aproximación } O(n \\log n)$$",
+              domain: "Optimización Combinatoria",
+              example: "Heurísticas voraces para calendarización de tareas y empaquetamiento en servidores cloud.",
+              children: []
+            },
+            {
+              id: "ec-8-1",
+              name: "De Lectura 8 a Lectura 1",
+              shortDesc: "Optimalidad voraz exige demostración formal {Q}S{R}",
+              lecture: "9",
+              lectureLabel: "ENLACE L8 → L1",
+              axis: "Cierre del Ciclo Formal",
+              linkLabel: "EC · certifica optimalidad con",
+              definition: "Como una elección voraz local puede fallar en sistemas no canónicos (Lectura 8), certificar que un algoritmo voraz (como Huffman) garantiza siempre el óptimo global requiere retornar a la demostración formal con precondiciones, invariantes y triplas {Q}S{R} (Lectura 1).",
+              formula: "$$\\{\\text{Sistema Canónico } Q\\} \\; \\text{Greedy} \\; \\{\\text{Óptimo Global } R\\}$$",
+              domain: "Verificación de Algoritmos",
+              example: "Prueba formal mediante invariantes de intercambio ('exchange argument') en asistentes de demostración como Coq e Isabelle.",
+              children: []
+            }
+          ]
+        }
+      ]
+    };
+
+    // Paleta de colores académica exacta por Lectura (L1 a L8 + EC)
+    const themeColors = {
+      "0": { primary: "#0f172a", bg: "#0f172a", border: "#334155", badgeBg: "#0f172a", badgeText: "#ffffff", lightBg: "#f1f5f9", lightBorder: "#cbd5e1", accentText: "#0f172a" },
+      "1": { primary: "#4f46e5", bg: "#eef2ff", border: "#4f46e5", badgeBg: "#4f46e5", badgeText: "#ffffff", lightBg: "#eef2ff", lightBorder: "#c7d2fe", accentText: "#3730a3" },
+      "2": { primary: "#059669", bg: "#ecfdf5", border: "#059669", badgeBg: "#059669", badgeText: "#ffffff", lightBg: "#ecfdf5", lightBorder: "#a7f3d0", accentText: "#065f46" },
+      "3": { primary: "#d97706", bg: "#fffbeb", border: "#d97706", badgeBg: "#d97706", badgeText: "#ffffff", lightBg: "#fffbeb", lightBorder: "#fde68a", accentText: "#92400e" },
+      "4": { primary: "#7c3aed", bg: "#f5f3ff", border: "#7c3aed", badgeBg: "#7c3aed", badgeText: "#ffffff", lightBg: "#f5f3ff", lightBorder: "#ddd6fe", accentText: "#5b21b6" },
+      "5": { primary: "#0284c7", bg: "#f0f9ff", border: "#0284c7", badgeBg: "#0284c7", badgeText: "#ffffff", lightBg: "#f0f9ff", lightBorder: "#bae6fd", accentText: "#075985" },
+      "6": { primary: "#db2777", bg: "#fdf2f8", border: "#db2777", badgeBg: "#db2777", badgeText: "#ffffff", lightBg: "#fdf2f8", lightBorder: "#fbcfe8", accentText: "#9d174d" },
+      "7": { primary: "#2563eb", bg: "#eff6ff", border: "#2563eb", badgeBg: "#2563eb", badgeText: "#ffffff", lightBg: "#eff6ff", lightBorder: "#bfdbfe", accentText: "#1e40af" },
+      "8": { primary: "#0d9488", bg: "#f0fdfa", border: "#0d9488", badgeBg: "#0d9488", badgeText: "#ffffff", lightBg: "#f0fdfa", lightBorder: "#99f6e4", accentText: "#115e59" },
+      "9": { primary: "#ea580c", bg: "#fff7ed", border: "#ea580c", badgeBg: "#ea580c", badgeText: "#ffffff", lightBg: "#fff7ed", lightBorder: "#fed7aa", accentText: "#9a3412" }
+    };
+
+    // Estado global del mapa D3
+    let svg, gMain, gLinks, gCrossArcs, gNodes, gLinkLabels, zoomBehavior;
+    let rootNode;
+    let selectedNodeId = "root";
+    let activeFilter = "all";
+    let searchQuery = "";
+    let showCrossArcs = true;
+    let isAllExpanded = false;
+    const duration = 450;
+
+    // Dimensiones de tarjetas de nodo
+    const nodeWidth = 246;
+    const nodeHeight = 68;
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initMindMap();
+      setupControls();
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ]
+      });
+      updateInspector(knowledgeBase, rootNode);
+    });
+
+    function initMindMap() {
+      const container = document.getElementById("canvas-container");
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      svg = d3.select("#mindmap-svg")
+        .attr("viewBox", [0, 0, width, height]);
+
+      // Marcadores de flecha coloreados para cada eje
+      const defs = svg.append("defs");
+      Object.entries(themeColors).forEach(([key, colors]) => {
+        defs.append("marker")
+          .attr("id", `arrow-${key}`)
+          .attr("viewBox", "0 -5 10 10")
+          .attr("refX", 8)
+          .attr("refY", 0)
+          .attr("markerWidth", 6)
+          .attr("markerHeight", 6)
+          .attr("orient", "auto")
+          .append("path")
+          .attr("d", "M0,-5L10,0L0,5")
+          .attr("fill", colors.primary);
+      });
+
+      gMain = svg.append("g").attr("class", "main-group");
+      gLinks = gMain.append("g").attr("class", "links-layer");
+      gCrossArcs = gMain.append("g").attr("class", "cross-arcs-layer");
+      gNodes = gMain.append("g").attr("class", "nodes-layer");
+      gLinkLabels = gMain.append("g").attr("class", "link-labels-layer");
+
+      // Zoom y Paneo con actualización dinámica del porcentaje
+      zoomBehavior = d3.zoom()
+        .scaleExtent([0.28, 2.2])
+        .on("zoom", (event) => {
+          gMain.attr("transform", event.transform);
+          const pct = Math.round(event.transform.k * 100);
+          document.getElementById("zoom-reset").textContent = `${pct}%`;
+        });
+
+      svg.call(zoomBehavior);
+
+      // Construir jerarquía D3
+      rootNode = d3.hierarchy(knowledgeBase);
+      rootNode.x0 = height / 2;
+      rootNode.y0 = 100;
+
+      // Estado inicial: Nodo Raíz expandido en su primer nivel (las 9 tarjetas principales)
+      rootNode.children.forEach(collapseChildren);
+
+      updateTree(rootNode);
+      centerOnNode(rootNode, 0.78);
+
+      window.addEventListener("resize", () => {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        svg.attr("viewBox", [0, 0, w, h]);
+      });
+    }
+
+    function collapseChildren(d) {
+      if (d.children) {
+        d._children = d.children;
+        d._children.forEach(collapseChildren);
+        d.children = null;
+      }
+    }
+
+    function expandChildren(d) {
+      if (d._children) {
+        d.children = d._children;
+        d._children = null;
+      }
+      if (d.children) {
+        d.children.forEach(expandChildren);
+      }
+    }
+
+    function updateTree(source) {
+      // Espaciado generoso para alojar las 9 ramas sin solapamientos
+      const treeLayout = d3.tree().nodeSize([106, 455]);
+      treeLayout(rootNode);
+
+      const nodes = rootNode.descendants();
+      const links = rootNode.links();
+
+      // ==========================================
+      // 1. CURVAS DE BÉZIER CON FLECHAS
+      // ==========================================
+      const link = gLinks.selectAll("path.link-path")
+        .data(links, d => d.target.data.id);
+
+      const linkEnter = link.enter().append("path")
+        .attr("class", "link-path")
+        .attr("fill", "none")
+        .attr("stroke", d => themeColors[d.target.data.lecture].primary)
+        .attr("stroke-width", 2.3)
+        .attr("stroke-opacity", 0.75)
+        .attr("marker-end", d => `url(#arrow-${d.target.data.lecture})`)
+        .attr("opacity", 0)
+        .attr("d", () => {
+          const o = { x: source.x0, y: source.y0 };
+          return diagonalBezier(o, o);
+        });
+
+      const linkUpdate = linkEnter.merge(link);
+
+      linkUpdate.transition()
+        .duration(duration)
+        .attr("opacity", d => isNodeDimmed(d.target) ? 0.14 : 1)
+        .attr("d", d => {
+          const start = getLinkStart(d.source);
+          const end = getLinkEnd(d.target);
+          return diagonalBezier(start, end);
+        });
+
+      link.exit().transition()
+        .duration(duration)
+        .attr("opacity", 0)
+        .attr("d", () => {
+          const o = { x: source.x, y: source.y };
+          return diagonalBezier(o, o);
+        })
+        .remove();
+
+      // ==========================================
+      // 2. PÍLDORAS DE ETIQUETAS DE ENLACE (t = 0.5)
+      // ==========================================
+      const labelGroup = gLinkLabels.selectAll("g.link-label-group")
+        .data(links, d => d.target.data.id);
+
+      const labelGroupEnter = labelGroup.enter().append("g")
+        .attr("class", "link-label-group")
+        .attr("opacity", 0)
+        .attr("transform", () => `translate(${source.y0}, ${source.x0})`);
+
+      labelGroupEnter.append("rect")
+        .attr("class", "link-label-bg")
+        .attr("height", 21)
+        .attr("y", -10.5)
+        .attr("fill", "#ffffff")
+        .attr("stroke", d => themeColors[d.target.data.lecture].primary);
+
+      labelGroupEnter.append("text")
+        .attr("class", "link-label-text")
+        .attr("dy", "0.35em")
+        .attr("text-anchor", "middle")
+        .attr("fill", d => themeColors[d.target.data.lecture].accentText)
+        .text(d => d.target.data.linkLabel);
+
+      labelGroupEnter.each(function() {
+        const textNode = d3.select(this).select("text").node();
+        const bbox = textNode.getBBox();
+        d3.select(this).select("rect")
+          .attr("width", bbox.width + 16)
+          .attr("x", -(bbox.width + 16) / 2);
+      });
+
+      const labelGroupUpdate = labelGroupEnter.merge(labelGroup);
+
+      labelGroupUpdate.transition()
+        .duration(duration)
+        .attr("opacity", d => isNodeDimmed(d.target) ? 0.16 : 1)
+        .attr("transform", d => {
+          const start = getLinkStart(d.source);
+          const end = getLinkEnd(d.target);
+          const midY = (start.y + end.y) / 2;
+          const midX = (start.x + end.x) / 2;
+          return `translate(${midY}, ${midX})`;
+        });
+
+      labelGroup.exit().transition()
+        .duration(duration)
+        .attr("opacity", 0)
+        .attr("transform", () => `translate(${source.y}, ${source.x})`)
+        .remove();
+
+      // ==========================================
+      // 3. NODOS Y TARJETAS INTERACTIVAS
+      // ==========================================
+      const node = gNodes.selectAll("g.node-group")
+        .data(nodes, d => d.data.id);
+
+      const nodeEnter = node.enter().append("g")
+        .attr("class", "node-group")
+        .attr("transform", () => `translate(${source.y0}, ${source.x0})`)
+        .attr("opacity", 0)
+        .on("click", (event, d) => {
+          event.stopPropagation();
+          selectAndInspectNode(d);
+        });
+
+      // Tooltip nativo SVG con nombre y descripción completos
+      nodeEnter.append("title")
+        .text(d => `${d.data.lectureLabel}: ${d.data.name}\n${d.data.shortDesc}`);
+
+      // Tarjeta redondeada
+      nodeEnter.append("rect")
+        .attr("class", "node-card")
+        .attr("x", -nodeWidth / 2)
+        .attr("y", -nodeHeight / 2)
+        .attr("width", nodeWidth)
+        .attr("height", nodeHeight)
+        .attr("rx", 12)
+        .attr("ry", 12)
+        .attr("fill", d => d.data.id === "root" ? "#0f172a" : "#ffffff")
+        .attr("stroke", d => themeColors[d.data.lecture].primary)
+        .attr("stroke-width", d => d.data.id === selectedNodeId ? 3.5 : 2);
+
+      // Barra lateral de color temático
+      nodeEnter.append("rect")
+        .attr("x", -nodeWidth / 2)
+        .attr("y", -nodeHeight / 2)
+        .attr("width", 7)
+        .attr("height", nodeHeight)
+        .attr("rx", 3)
+        .attr("fill", d => d.data.id === "root" ? "#6366f1" : themeColors[d.data.lecture].primary);
+
+      // Badge superior de lectura
+      nodeEnter.append("text")
+        .attr("x", -nodeWidth / 2 + 15)
+        .attr("y", -15)
+        .attr("font-size", "9.5px")
+        .attr("font-weight", "800")
+        .attr("letter-spacing", "0.05em")
+        .attr("fill", d => d.data.id === "root" ? "#a5b4fc" : themeColors[d.data.lecture].primary)
+        .text(d => d.data.lectureLabel);
+
+      // Título principal del concepto
+      nodeEnter.append("text")
+        .attr("x", -nodeWidth / 2 + 15)
+        .attr("y", 3)
+        .attr("font-size", "12px")
+        .attr("font-weight", "700")
+        .attr("fill", d => d.data.id === "root" ? "#ffffff" : "#0f172a")
+        .text(d => truncateText(d.data.name, 29));
+
+      // Subtítulo descriptivo corto
+      nodeEnter.append("text")
+        .attr("x", -nodeWidth / 2 + 15)
+        .attr("y", 20)
+        .attr("font-size", "10.5px")
+        .attr("fill", d => d.data.id === "root" ? "#cbd5e1" : "#64748b")
+        .text(d => truncateText(d.data.shortDesc, 34));
+
+      // Botón circular (+/-) a la derecha para desplegar/colapsar hijos
+      const toggleGroup = nodeEnter.filter(d => d.children || d._children)
+        .append("g")
+        .attr("class", "toggle-btn")
+        .attr("transform", `translate(${nodeWidth / 2}, 0)`)
+        .on("click", (event, d) => {
+          event.stopPropagation();
+          if (d.children) {
+            d._children = d.children;
+            d.children = null;
+          } else {
+            d.children = d._children;
+            d._children = null;
+          }
+          updateTree(d);
+        });
+
+      toggleGroup.append("circle")
+        .attr("r", 11)
+        .attr("fill", d => themeColors[d.data.lecture].primary)
+        .attr("stroke", "#ffffff")
+        .attr("stroke-width", 2);
+
+      toggleGroup.append("text")
+        .attr("class", "toggle-symbol")
+        .attr("dy", "0.35em")
+        .attr("text-anchor", "middle")
+        .attr("fill", "#ffffff")
+        .attr("font-size", "13px")
+        .attr("font-weight", "bold")
+        .text(d => d.children ? "−" : "+");
+
+      const nodeUpdate = nodeEnter.merge(node);
+
+      nodeUpdate.transition()
+        .duration(duration)
+        .attr("transform", d => `translate(${d.y}, ${d.x})`)
+        .attr("opacity", d => isNodeDimmed(d) ? 0.2 : 1);
+
+      nodeUpdate.select("rect.node-card")
+        .attr("stroke-width", d => d.data.id === selectedNodeId ? 3.8 : 2)
+        .classed("search-highlight", d => isSearchMatch(d));
+
+      nodeUpdate.select("text.toggle-symbol")
+        .text(d => d.children ? "−" : "+");
+
+      node.exit().transition()
+        .duration(duration)
+        .attr("transform", () => `translate(${source.y}, ${source.x})`)
+        .attr("opacity", 0)
+        .remove();
+
+      nodes.forEach(d => {
+        d.x0 = d.x;
+        d.y0 = d.y;
+      });
+
+      // Renderizar arcos cruzados discontinuos L1 -> L2 -> L3 -> L4 -> L5 -> L6 -> L7 -> L8 -> L1
+      renderCrossLectureArcs();
+    }
+
+    // Dibuja los 8 arcos cruzados discontinuos curvos entre L1 -> L2 -> ... -> L8 -> L1
+    function renderCrossLectureArcs() {
+      gCrossArcs.selectAll("*").remove();
+      if (!showCrossArcs || !rootNode.children) return;
+
+      const nodeMap = {};
+      rootNode.descendants().forEach(d => {
+        nodeMap[d.data.id] = d;
+      });
+
+      const crossConnections = [
+        { from: "l1", to: "l2", label: "L1 → L2: [Q ⇒ wp(S, R)]", curveOffset: -64 },
+        { from: "l2", to: "l3", label: "L2 → L3: Inv. P y cota t", curveOffset: -64 },
+        { from: "l3", to: "l4", label: "L3 → L4: Cota t acota T(n)", curveOffset: -64 },
+        { from: "l4", to: "l5", label: "L4 → L5: Θ(n²) → Θ(n log n)", curveOffset: -64 },
+        { from: "l5", to: "l6", label: "L5 → L6: Subproblemas solapados", curveOffset: -64 },
+        { from: "l6", to: "l7", label: "L6 → L7: Polinómico ∈ P", curveOffset: -64 },
+        { from: "l7", to: "l8", label: "L7 → L8: Aproximación voraz", curveOffset: -64 },
+        { from: "l8", to: "l1", label: "L8 → L1: Prueba de optimalidad", curveOffset: -195 }
+      ];
+
+      crossConnections.forEach(conn => {
+        const sNode = nodeMap[conn.from];
+        const tNode = nodeMap[conn.to];
+        if (!sNode || !tNode) return;
+
+        const startX = sNode.x;
+        const startY = sNode.y - nodeWidth / 2;
+        const endX = tNode.x;
+        const endY = tNode.y - nodeWidth / 2 - 6;
+
+        const ctrlY = Math.min(startY, endY) + conn.curveOffset;
+        const ctrlX = (startX + endX) / 2;
+
+        const pathData = `M ${startY} ${startX} Q ${ctrlY} ${ctrlX}, ${endY} ${endX}`;
+
+        gCrossArcs.append("path")
+          .attr("class", "cross-arc-path")
+          .attr("d", pathData)
+          .attr("fill", "none")
+          .attr("stroke", "#ea580c")
+          .attr("stroke-width", 1.9)
+          .attr("stroke-dasharray", "6,6")
+          .attr("stroke-opacity", 0.85)
+          .attr("marker-end", "url(#arrow-9)");
+
+        // Punto medio exacto de la curva cuadrática (t = 0.5)
+        const midY = 0.25 * startY + 0.5 * ctrlY + 0.25 * endY;
+        const midX = 0.25 * startX + 0.5 * ctrlX + 0.25 * endX;
+
+        const badgeG = gCrossArcs.append("g")
+          .attr("transform", `translate(${midY}, ${midX})`);
+
+        const textEl = badgeG.append("text")
+          .attr("dy", "0.35em")
+          .attr("text-anchor", "middle")
+          .attr("font-size", "9px")
+          .attr("font-weight", "700")
+          .attr("fill", "#9a3412")
+          .text(conn.label);
+
+        const bbox = textEl.node().getBBox();
+        badgeG.insert("rect", "text")
+          .attr("x", -(bbox.width + 10) / 2)
+          .attr("y", -9.5)
+          .attr("width", bbox.width + 10)
+          .attr("height", 19)
+          .attr("rx", 5.5)
+          .attr("fill", "#fff7ed")
+          .attr("stroke", "#fb923c")
+          .attr("stroke-width", 1.15);
+      });
+    }
+
+    function getLinkStart(sourceNode) {
+      const hasToggle = Boolean(sourceNode.children || sourceNode._children);
+      return {
+        x: sourceNode.x,
+        y: sourceNode.y + nodeWidth / 2 + (hasToggle ? 11 : 0)
+      };
+    }
+
+    function getLinkEnd(targetNode) {
+      return {
+        x: targetNode.x,
+        y: targetNode.y - nodeWidth / 2 - 5
+      };
+    }
+
+    function diagonalBezier(s, t) {
+      return `M ${s.y} ${s.x}
+              C ${(s.y + t.y) / 2} ${s.x},
+                ${(s.y + t.y) / 2} ${t.x},
+                ${t.y} ${t.x}`;
+    }
+
+    function truncateText(str, maxLen) {
+      return str.length > maxLen ? str.substring(0, maxLen - 1) + "…" : str;
+    }
+
+    function isNodeDimmed(d) {
+      if (d.data.id === "root") return false;
+      if (activeFilter !== "all" && d.data.lecture !== activeFilter) {
+        return true;
+      }
+      if (searchQuery.trim() !== "" && !isSearchMatch(d)) {
+        return true;
+      }
+      return false;
+    }
+
+    function isSearchMatch(d) {
+      if (searchQuery.trim() === "") return false;
+      const q = searchQuery.toLowerCase();
+      return (
+        d.data.name.toLowerCase().includes(q) ||
+        d.data.shortDesc.toLowerCase().includes(q) ||
+        d.data.definition.toLowerCase().includes(q) ||
+        d.data.domain.toLowerCase().includes(q)
+      );
+    }
+
+    function selectAndInspectNode(d) {
+      selectedNodeId = d.data.id;
+      updateTree(d);
+      updateInspector(d.data, d);
+      document.getElementById("inspector-drawer").classList.remove("translate-x-full");
+    }
+
+    function updateInspector(data, hierarchyNode = null) {
+      const colors = themeColors[data.lecture] || themeColors["0"];
+
+      const badge = document.getElementById("drawer-badge");
+      badge.textContent = data.lectureLabel;
+      badge.style.backgroundColor = colors.badgeBg;
+      badge.style.color = colors.badgeText;
+
+      document.getElementById("drawer-axis").textContent = data.axis;
+      document.getElementById("drawer-title").textContent = data.name;
+      document.getElementById("drawer-subtitle").textContent = data.shortDesc;
+      document.getElementById("drawer-definition").innerHTML = data.definition;
+
+      // Renderizar KaTeX en la caja oscura
+      const formulaEl = document.getElementById("drawer-formula");
+      formulaEl.innerHTML = data.formula;
+      if (window.renderMathInElement) {
+        renderMathInElement(formulaEl, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false }
+          ]
+        });
+      }
+
+      // Actualizar Proposiciones Lógicas en el Mapa
+      const propList = document.getElementById("drawer-propositions");
+      propList.innerHTML = "";
+
+      if (hierarchyNode) {
+        if (hierarchyNode.parent) {
+          const li = document.createElement("li");
+          li.className = "p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-1.5 leading-snug";
+          li.innerHTML = `
+            <span class="font-semibold text-slate-800">${hierarchyNode.parent.data.name}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[10.5px]">${data.linkLabel}</span>
+            <span class="font-bold" style="color:${colors.primary}">${data.name}</span>
+          `;
+          propList.appendChild(li);
+        }
+
+        const kids = hierarchyNode.children || hierarchyNode._children || [];
+        kids.forEach(child => {
+          const childColor = themeColors[child.data.lecture].primary;
+          const li = document.createElement("li");
+          li.className = "p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-1.5 leading-snug";
+          li.innerHTML = `
+            <span class="font-semibold text-slate-800">${data.name}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[10.5px]">${child.data.linkLabel}</span>
+            <span class="font-bold" style="color:${childColor}">${child.data.name}</span>
+          `;
+          propList.appendChild(li);
+        });
+      }
+
+      if (propList.children.length === 0) {
+        propList.innerHTML = `<li class="text-slate-500 italic">Este es el nodo raíz que articula las ocho lecturas fundamentales del curso.</li>`;
+      }
+
+      // Actualizar Ejemplo Real de Implementación
+      const exampleCard = document.getElementById("example-card");
+      exampleCard.style.backgroundColor = colors.lightBg;
+      exampleCard.style.borderColor = colors.lightBorder;
+
+      const domainBadge = document.getElementById("drawer-domain");
+      domainBadge.textContent = data.domain;
+      domainBadge.style.backgroundColor = colors.lightBorder;
+      domainBadge.style.color = colors.accentText;
+
+      document.getElementById("drawer-example").textContent = data.example;
+    }
+
+    function centerOnNode(d, scale = 0.85) {
+      const container = document.getElementById("canvas-container");
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      const x = -d.y * scale + width * 0.24;
+      const y = -d.x * scale + height / 2;
+
+      svg.transition()
+        .duration(600)
+        .call(zoomBehavior.transform, d3.zoomIdentity.translate(x, y).scale(scale));
+    }
+
+    function setupControls() {
+      // Zoom flotante (+, Reset %, -)
+      document.getElementById("zoom-in").addEventListener("click", () => {
+        svg.transition().duration(300).call(zoomBehavior.scaleBy, 1.25);
+      });
+
+      document.getElementById("zoom-out").addEventListener("click", () => {
+        svg.transition().duration(300).call(zoomBehavior.scaleBy, 0.8);
+      });
+
+      document.getElementById("zoom-reset").addEventListener("click", () => {
+        centerOnNode(rootNode, 0.78);
+      });
+
+      document.getElementById("btn-center-map").addEventListener("click", () => {
+        centerOnNode(rootNode, 0.78);
+      });
+
+      // Botón Expandir / Contraer Todo
+      const expandBtn = document.getElementById("btn-toggle-expand");
+      const expandBtnText = document.getElementById("expand-btn-text");
+      expandBtn.addEventListener("click", () => {
+        isAllExpanded = !isAllExpanded;
+        if (isAllExpanded) {
+          expandChildren(rootNode);
+          updateTree(rootNode);
+          centerOnNode(rootNode, 0.52);
+          expandBtnText.textContent = "Contraer Todo";
+        } else {
+          if (rootNode.children) {
+            rootNode.children.forEach(collapseChildren);
+          }
+          updateTree(rootNode);
+          centerOnNode(rootNode, 0.78);
+          expandBtnText.textContent = "Expandir Todo";
+        }
+      });
+
+      // Botón Ocultar / Ver arcos cruzados
+      const toggleCrossBtn = document.getElementById("btn-toggle-cross-arcs");
+      toggleCrossBtn.addEventListener("click", () => {
+        showCrossArcs = !showCrossArcs;
+        if (showCrossArcs) {
+          toggleCrossBtn.classList.remove("bg-white", "border-slate-200", "text-slate-600");
+          toggleCrossBtn.classList.add("bg-orange-50", "border-orange-300", "text-orange-700");
+          toggleCrossBtn.querySelector("span").textContent = "Ocultar arcos cruzados";
+        } else {
+          toggleCrossBtn.classList.remove("bg-orange-50", "border-orange-300", "text-orange-700");
+          toggleCrossBtn.classList.add("bg-white", "border-slate-200", "text-slate-600");
+          toggleCrossBtn.querySelector("span").textContent = "Ver arcos cruzados";
+        }
+        renderCrossLectureArcs();
+      });
+
+      // Filtros rápidos por Lectura (Todas, L1..L8, EC)
+      const filterBtns = document.querySelectorAll(".filter-btn");
+      filterBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          filterBtns.forEach(b => b.classList.remove("active", "bg-white", "shadow-xs", "font-extrabold"));
+          btn.classList.add("active", "bg-white", "shadow-xs", "font-extrabold");
+          activeFilter = btn.getAttribute("data-filter");
+
+          if (activeFilter !== "all" && rootNode.children) {
+            const targetBranch = rootNode.children.find(c => c.data.lecture === activeFilter);
+            if (targetBranch) {
+              expandChildren(targetBranch);
+              updateTree(rootNode);
+              centerOnNode(targetBranch, 0.88);
+              selectAndInspectNode(targetBranch);
+              return;
+            }
+          }
+          updateTree(rootNode);
+        });
+      });
+
+      // Buscador en tiempo real
+      const searchInput = document.getElementById("search-input");
+      const clearBtn = document.getElementById("clear-search");
+
+      searchInput.addEventListener("input", (e) => {
+        searchQuery = e.target.value;
+        clearBtn.classList.toggle("hidden", searchQuery.trim() === "");
+
+        if (searchQuery.trim() !== "") {
+          expandChildren(rootNode);
+          isAllExpanded = true;
+          expandBtnText.textContent = "Contraer Todo";
+          updateTree(rootNode);
+
+          const match = rootNode.descendants().find(d => isSearchMatch(d));
+          if (match) {
+            centerOnNode(match, 0.95);
+            selectedNodeId = match.data.id;
+            updateInspector(match.data, match);
+          }
+        } else {
+          updateTree(rootNode);
+        }
+      });
+
+      clearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        searchQuery = "";
+        clearBtn.classList.add("hidden");
+        updateTree(rootNode);
+      });
+
+      // Drawer móvil
+      const drawer = document.getElementById("inspector-drawer");
+      document.getElementById("mobile-open-drawer").addEventListener("click", () => {
+        drawer.classList.remove("translate-x-full");
+      });
+      document.getElementById("close-drawer").addEventListener("click", () => {
+        drawer.classList.add("translate-x-full");
+      });
+    }
+  </script>
+</body>
+</html>
